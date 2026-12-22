@@ -24,6 +24,12 @@ public final class MainActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private TextRecognizer ocr;
     private File photo;
+    private RapidReader rapid;
+    private final ExecutorService review=Executors.newSingleThreadExecutor();
+    private static String quoted(String s){return JSONObject.quote(s);}
+    private void answer(int id,String text){
+        js("candidate("+id+","+quoted(text)+")");
+    }
     private String output;
     private Uri cameraUri() {
         return FileProvider.getUriForFile(this,"cn.dialysis.reader.photos",photo);
@@ -82,6 +88,22 @@ public final class MainActivity extends Activity {
                 catch(Exception e){output=null;message("无法打开保存界面");}
             });
         }
+        @JavascriptInterface public void rapidRead(String data,int id){
+            worker.execute(()->{
+                try{
+                    if(rapid==null)rapid=new RapidReader(getApplicationContext());
+                    byte[] bytes=Base64.decode(data,Base64.DEFAULT);
+                    Bitmap image=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+                    try{answer(id,rapid.recognize(image));}finally{image.recycle();}
+                }catch(Exception|LinkageError ex){js("candidate("+id+",null)");}
+            });
+        }
+        @JavascriptInterface public void cloud(String endpoint,String model,String key,String field,String data,int id){
+            review.execute(()->{
+                try{answer(id,CloudReview.run(getApplicationContext(),endpoint,model,key,field,data));}
+                catch(Exception ex){js("candidate("+id+",null)");}
+            });
+        }
         @JavascriptInterface public void scan(String data,int token){
             worker.execute(()->{
                 try{
@@ -134,6 +156,6 @@ public final class MainActivity extends Activity {
         });
     }
     @Override protected void onDestroy(){
-        worker.shutdownNow();ocr.close();web.destroy();super.onDestroy();
+        worker.execute(()->{try{if(rapid!=null)rapid.close();}catch(Exception ignored){}});worker.shutdown();review.shutdownNow();ocr.close();web.destroy();super.onDestroy();
     }
 }

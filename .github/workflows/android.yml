@@ -18,7 +18,16 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: node android/test.mjs
+      - run: python3 android/prepare.py
       - run: gradle -p android assembleDebug --no-daemon
+      - run: |
+          apk=$(find android/build/outputs/apk/debug -name "*.apk" | head -1)
+          unzip -Z1 "$apk" > listing.txt
+          grep -F assets/rapid.onnx listing.txt
+          grep -F assets/rules.js listing.txt
+          grep -F assets/prompts.json listing.txt
+          grep -F mlkit-google-ocr-models listing.txt
+          sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
           name: DialysisReader-offline

@@ -143,6 +143,13 @@ function render(){
      l.append(label,input);grid.append(l)
    }
    if(isFollow())grid.style.display='block'
+   if(photo){
+     const retry=document.createElement('button')
+     retry.textContent='框选重读 · RapidOCR / AI'
+     retry.style.cssText='float:none;width:100%;margin-top:8px'
+     retry.onclick=()=>openReview(row,i)
+     card.append(retry)
+   }
    paint();$('rows').append(card)
  })
  summary()

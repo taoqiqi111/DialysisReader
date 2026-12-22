@@ -11,7 +11,7 @@ label{display:block;font-size:14px}input{font-size:16px}input[type=checkbox]{wid
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}strong{color:#006859}.red{color:#b00024;font-weight:bold;background:#fff1f3}.warn,#msg{color:#995300}
 article button{width:auto;padding:4px 10px;float:right}summary{color:#006859;padding:8px 0}#status{position:sticky;top:0;background:#eff5f4;padding:6px}
 </style>
-<h1>透析随访　<small>离线版 · 核对草稿</small></h1>
+<h1>透析随访　<small>本地优先 · 核对草稿</small></h1>
 <section><select id="mode"></select>
 <div class="flex"><button id="camera">拍照</button><button id="pick">相册</button><button id="reset">清空</button></div>
 <small>选择版式，框住数据行，排除标题和页脚。长图需先后处理两单，切换前请导出。</small>
@@ -21,10 +21,37 @@ article button{width:auto;padding:4px 10px;float:right}summary{color:#006859;pad
 <button class="primary" id="scan" disabled>开始本机识别</button>
 <div id="msg" role="status"></div></section>
 <div id="status"></div><div id="rows"></div>
+<style>
+#panel{position:fixed;inset:0;overflow:auto;background:#f3f7f7;padding:12px;z-index:4}
+#area{touch-action:none;max-height:none}#sample{border:2px solid #08695d}
+#panel button{margin:6px 0}#panel strong{overflow-wrap:anywhere}#panel input{margin:5px 0}
+</style>
+<div id="panel" hidden>
+<button id="closeReview">返回核对表</button>
+<section><strong id="which"></strong>
+<p>在图片上拖动框选单格。可重新框选，或在下方预览上拖动涂黑并遮挡身份信息。</p>
+<select id="field"></select>
+<canvas id="area"></canvas>
+<button id="local">RapidOCR 本地重读</button>
+<h3>仅使用下面这张裁图</h3>
+<canvas id="sample" style="touch-action:none;max-height:none;display:none"></canvas>
+<small>在裁图上拖动涂黑敏感文字。需恢复时重新框选。不得发送可识别个人身份的图片。</small>
+<details id="remote"><summary>可选 · 云端 AI 复核</summary>
+<p>仅支持兼容 Chat Completions 的视觉模型。请使用获准的服务，服务商可能保存请求或收取费用。密钥只用于当前页面，关闭时清空。</p>
+<label>完整 HTTPS 接口（不可含参数）<input id="endpoint" placeholder="https://服务地址/v1/chat/completions" type="url" autocomplete="off"></label>
+<label>视觉模型 ID<input id="model" autocomplete="off"></label>
+<label>API Key<input id="secret" type="password" autocomplete="off"></label>
+<label><input type="checkbox" id="consent"> 此图已脱敏，已核实发送权限和服务地址</label>
+<button id="send">确认本次云端复核…</button>
+</details>
+<p id="notice" role="status"></p>
+<strong id="suggestion"></strong>
+<button id="apply" class="primary" disabled>采用候选值并重新核对</button></section>
+</div>
 <section><div id="labExtras"><button id="add">＋ 补录化验项目</button>
 <label>对照原件填写实际总项数<input id="total" type="number" min="1" placeholder="请独立核对末行"></label></div>
 <p>核对所有文字、单位、小数和箭头。缺失区间不推断。结果仅供转录，导出文件含敏感信息，请选手机本地目录。</p>
 <label><input type="checkbox" id="ok"> 已逐项对照原件核实</label>
 <button class="primary" id="save" disabled>导出已核对 JSON</button></section>
-<script src="rules.js"></script><script src="layout.js"></script><script src="reader.js"></script>
+<script src="rules.js"></script><script src="layout.js"></script><script src="reader.js"></script><script src="review.js"></script>
 </html>

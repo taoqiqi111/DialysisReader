@@ -5,3 +5,6 @@ local.properties
 *.jks
 *.keystore
 *.apk
+src/main/assets/rapid.onnx
+src/main/assets/rapid-license.txt
+!src/main/assets/prompts.json
