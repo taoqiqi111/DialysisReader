@@ -1,0 +1,12 @@
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.heic
+*.pdf
+*.json
+*.csv
+*.xlsx
+.env*
+private/
+node_modules/
