@@ -27,3 +27,38 @@ for(const key of Object.keys(layouts)){
  assert.ok(vm.runInContext('boxes().every(([x,y,r,b])=>x<=r && y<b && x>=0 && r<=100 && b<=100)',context))
 }
 console.log('PASS Android layouts, unequal columns, missing rows, reference flags, review UI')
+const prompts=JSON.parse(fs.readFileSync(assets+'prompts.json','utf8'))
+assert.equal(Object.keys(prompts.fields).length,12)
+assert.equal(prompts.fields['姓名'],undefined)
+const sent=[],local=[]
+Object.assign(context,{URL,confirm:()=>false,Device:{cloud:(...args)=>sent.push(args),rapidRead:(...args)=>local.push(args)}})
+vm.runInContext(fs.readFileSync(assets+'review.js','utf8'),context)
+nodes.sample.toDataURL=()=> 'data:image/jpeg;base64,ONLY_REDACTED_CROP'
+for(const id of ['field','consent','notice','suggestion','panel','apply'])context.document.getElementById(id)
+nodes.field.value='value'
+nodes.model.value='demo';nodes.secret.value='dummy'
+nodes.endpoint.value='https://example.invalid/v1/chat/completions'
+const run=s=>vm.runInContext(s,context)
+run("current={value:'before',name:'项目'};preset=layouts.upper;allowRemote=true;selection=true;startReview(false)")
+assert.equal(local.length,1)
+assert.equal(sent.length,0)
+run("candidate(reviewId,'test')")
+assert.equal(run('current.value'),'before')
+nodes.consent.checked=true
+run('startReview(true)')
+assert.equal(sent.length,0)
+context.confirm=()=>true
+run('startReview(true)')
+assert.equal(sent.length,0)
+nodes.consent.checked=true
+run('startReview(true)')
+assert.equal(sent.length,1)
+assert.equal(sent[0][4],'ONLY_REDACTED_CROP')
+assert.equal(nodes.consent.checked,false)
+run("candidate(reviewId,'after')")
+assert.equal(run('current.value'),'before')
+run('startReview(true)')
+assert.equal(sent.length,1)
+run('finishReview()')
+assert.equal(nodes.secret.value,'')
+console.log('PASS local retry, consent rejection, one-shot crop, no auto overwrite, clear key')
