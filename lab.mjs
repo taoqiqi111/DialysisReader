@@ -23,13 +23,13 @@ function compare(value, range) {
 export function evaluate(row) {
   const value = clean(row.value)
   const mark = clean(row.flag).toUpperCase()
-  const flags = [mark,...(value.match(/[↑↓HL]+/gi)||[]).map(s=>s.toUpperCase())].filter(Boolean)
+  const flags=[mark,...(value.match(/^[↑↓HL]+|[↑↓HL]+$/gi)||[]).map(s=>s.toUpperCase())].filter(Boolean)
   const high = flags.some(s=>/^[↑H]+$/.test(s))
   const low = flags.some(s=>/^[↓L]+$/.test(s))
   const raw = value.replace(/^[↑↓HL]+|[↑↓HL]+$/gi,'').trim()
-  const direction = compare(raw,clean(row.range))
-  const conflict = (high && low) || ((high || low) && direction!==null && direction!==(high?1:-1))
-  const abnormal = high || low || !!direction
+  const direction = compare(raw,clean(row.range).replace(/^(\d+(?:\.\d+)?)\s*--\s*(\d+(?:\.\d+)?)$/, '$1-$2'))
+  const conflict = flags.some(s=>/[↑H]/.test(s)&&/[↓L]/.test(s)) || (high && low) || ((high || low) && direction!==null && direction!==(high?1:-1))
+  const abnormal = conflict || high || low || !!direction
   const review = conflict || direction===null || !clean(row.name) || flags.some(s=>!(/^[↑H]+$|^[↓L]+$/.test(s)))
   const label = conflict ? '标记冲突' : high || direction===1 ? '↑ 偏高' : low || direction===-1 ? '↓ 偏低' : review ? '' : '区间内'
   return {abnormal,review,label:label+(review?' 待核对':'')}

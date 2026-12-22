@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id)
 let preset,photo,rows=[],token=0,pending,busy=false,mode
+const judgeRow=row=>LabNotes.assess(row,evaluate)
 const isFollow=()=>!!preset.header
 for(const [key,p] of Object.entries(layouts))$('mode').add(new Option(p.title,key))
 function allow(){return !rows.length||confirm('继续将清空当前结果，是否已保存？')}
@@ -114,7 +115,7 @@ $('scan').onclick=async()=>{
 function summary(reset=true){
  if(reset)$('ok').checked=false
  const errors=isFollow()?[]:sequence(rows,$('total').value)
- $('status').textContent=rows.length?(isFollow()?'随访信息 · 请核对手写字':'共 '+rows.length+' 项 · 标红 '+rows.filter(r=>evaluate(r).abnormal).length+' 项　'+errors.join(' · ')):''
+ $('status').textContent=rows.length?(isFollow()?'随访信息 · 请核对手写字':'共 '+rows.length+' 项 · 标红 '+rows.filter(r=>judgeRow(r).abnormal).length+' 项　'+errors.join(' · ')):''
  $('save').disabled=busy||!rows.length||!$('ok').checked||!!errors.length
 }
 function render(){
@@ -130,10 +131,11 @@ function render(){
      card.append(del)
    }
    card.append(tag,grid)
+   const notesBox=document.createElement('details')
    let value
    function paint(){
      if(isFollow()){tag.textContent=row.name;return}
-     const s=evaluate(row);tag.textContent=s.label;tag.className=s.abnormal?'red':s.review?'warn':'';value.className=s.abnormal?'red':''
+     const s=judgeRow(row);LabNotes.explain(notesBox,row,s);tag.textContent=s.label;tag.className=s.abnormal?'red':s.review?'warn':'';value.className=s.abnormal?'red':''
    }
    const fields=isFollow()?{value:'核对值'}:{no:'序号',name:'项目 / 代码',value:'结果',unit:'单位',range:'参考区间',flag:'原标记'}
    for(const [k,label] of Object.entries(fields)){
@@ -142,7 +144,7 @@ function render(){
      input.value=row[k];input.autocomplete='off';input.oninput=()=>{row[k]=input.value;paint();summary()}
      l.append(label,input);grid.append(l)
    }
-   if(isFollow())grid.style.display='block'
+   if(isFollow())grid.style.display='block';else card.append(notesBox)
    if(photo){
      const retry=document.createElement('button')
      retry.textContent='框选重读 · RapidOCR / AI'
@@ -162,7 +164,7 @@ $('total').oninput=()=>summary()
 $('ok').onchange=()=>summary(false)
 $('save').onclick=()=>{
  summary(false);if($('save').disabled)return
- const data=isFollow()?rows.map(({name,value})=>({name,value})):[...rows].sort(order).map(r=>({...r,...evaluate(r)}))
+ const data=isFollow()?rows.map(({name,value})=>({name,value})):[...rows].sort(order).map(r=>({...r,...judgeRow(r)}))
  Device.save(JSON.stringify({type:preset.title,rows:data},null,2))
 }
 change()

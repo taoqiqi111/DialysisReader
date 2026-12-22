@@ -21,6 +21,7 @@ assert.equal(followBoxes(layouts.follow.box,layouts.follow.header).length,11)
 function element(){return {style:{},children:[],add(o){if(!this.value)this.value=o.value},append(...a){this.children.push(...a)},replaceChildren(){this.children=[]}}}
 const nodes={}
 const context=vm.createContext({document:{getElementById:k=>nodes[k]??=element(),createElement:element},Option:class{constructor(t,v){this.value=v}}})
+vm.runInContext(fs.readFileSync(assets+'clinical.js','utf8'),context)
 vm.runInContext(rules+'\n'+layout+'\n'+reader,context)
 for(const key of Object.keys(layouts)){
  nodes.mode.value=key;nodes.mode.onchange()

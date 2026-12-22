@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 const html=readFileSync(new URL('./index.html',import.meta.url))
 const lab=readFileSync(new URL('./lab.html',import.meta.url))
 const rules=readFileSync(new URL('./lab.mjs',import.meta.url))
+const clinical=readFileSync(new URL('./android/src/main/assets/clinical.js',import.meta.url))
 const origin='http://127.0.0.1:8765'
 const keys=['姓名','性别','年龄','首次透析时间','日期','血管通路','临床表现/体征','实际透析频率','透析器型号','抗凝剂','干体重（kg）']
 const schema={type:'object',properties:Object.fromEntries(keys.map(k=>[k,{type:'string'}])),required:keys,additionalProperties:false}
@@ -18,6 +19,7 @@ createServer(async(req,res)=>{
   if(req.method==='GET'&&req.url==='/')return send(200,html,'text/html')
   if(req.method==='GET'&&req.url==='/lab')return send(200,lab,'text/html')
   if(req.method==='GET'&&req.url==='/lab.mjs')return send(200,rules,'text/javascript')
+  if(req.method==='GET'&&req.url==='/clinical.js')return send(200,clinical,'text/javascript')
   const isLab=req.url==='/lab-read'
   if(req.method!=='POST'||(!isLab&&req.url!=='/read')||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return send(403)
   try{

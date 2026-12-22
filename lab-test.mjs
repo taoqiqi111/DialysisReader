@@ -40,11 +40,12 @@ try{
  const script=(await page.text()).split('<script type="module">')[1].split('</script>')[0].replace(/import .* from .*\n/,'')
  const elements={}
  function element(){
-   return {children:[],dataset:{},append(...items){this.children.push(...items)},replaceChildren(){this.children=[]},
+   return {style:{},children:[],dataset:{},append(...items){this.children.push(...items)},replaceChildren(){this.children=[]},
    setAttribute(){},querySelector(){return this.children[2]},removeAttribute(){},value:''}
  }
  const document={getElementById:id=>elements[id]??=element(),createElement:element,querySelector:element,querySelectorAll:()=>[]}
  const env=vm.createContext({document,evaluate,order,sequence,fetch:(path,opts)=>fetch(origin+path,{...opts,headers:{...opts.headers,origin}})})
+ vm.runInContext(await (await fetch(origin+'/clinical.js')).text(),env)
  vm.runInContext(script,env)
  vm.runInContext("photo={}; $('preview').src='data:image/jpeg;base64,/9j/'",env)
  await elements.read.onclick()
