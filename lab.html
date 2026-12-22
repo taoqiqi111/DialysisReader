@@ -1,0 +1,142 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>化验单识别 · 透析随访</title>
+<style>
+*{box-sizing:border-box}body{max-width:1140px;margin:auto;padding:20px 12px;background:#f1f6f6;color:#163640;font:16px/1.55 system-ui}
+a,h2{color:#006b60}h1{font-size:27px;margin:10px 0}h2{font-size:18px;margin:0 0 10px}
+section{background:white;border-radius:16px;margin:14px 0;padding:16px}
+button,.pick{border:none;border-radius:9px;padding:10px 14px;background:#e6f3f1;color:#005f55;font:inherit;cursor:pointer;margin:4px 4px 4px 0}
+.primary,.pick{background:#00695e;color:white}button:disabled{opacity:.45;cursor:default}
+p,summary{color:#45616c;font-size:14px}input{font:inherit;min-width:0;max-width:100%;padding:7px;border:1px solid #b5c9ce;border-radius:6px}
+#total{width:6em}#preview{width:100%;max-height:60vh;object-fit:contain}
+#crop{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}#crop input{width:70%;vertical-align:middle}
+.row,.labels{display:grid;grid-template-columns: .6fr 2fr 1.2fr 1.25fr 1.35fr .7fr 1.45fr 44px;align-items:center;gap:6px;padding:9px 4px;border-bottom:1px solid #e2ebed}
+.row button{padding:5px;margin:0}.labels{font-size:14px;background:#eff6f6;position:sticky;top:0}
+.bad,.bad input{color:#b20c23;font-weight:700}.bad{background:#fff1f2}.warn,#warn,#message{color:#915005}
+.row label span{display:none}.row input{width:100%}.row label{min-width:0}
+@media(max-width:760px){.labels{display:none}.row{grid-template-columns:1fr 2fr;gap:8px;padding:12px 0}.row label span{display:block;font-size:13px;color:#506168}}
+</style>
+<a href="/">← 随访记录</a><h1>化验单识别</h1>
+<section><h2>01　选择检验表格</h2>
+<label class="pick">选择照片<input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>
+<button id="clear">清空</button>
+<p>默认保留样例版式的检验区。调整四边裁剪量，确保下方能看到所有项目、原序号及参考区间，避开患者信息。</p>
+<div id="crop"></div><img id="preview" alt="" hidden>
+<button class="primary" id="read" disabled>本地识别全部项目</button>
+<span role="status" id="message"></span></section>
+<section><h2>02　逐项核对</h2>
+<label>原单总项数 <input id="total" type="number" min="1" max="10000" placeholder="核对"></label>
+<button id="sort">按序号排序</button><button id="add">＋ 补录项目</button>
+<p>请核对总数、序号、单位和小数点。参考区间单独填写，箭头栏只录原单标志。红色表示有异常提示，冲突时请以原件核实。</p>
+<strong id="count"></strong><div id="warn" role="status"></div>
+<div class="labels"></div><div id="list"></div></section>
+<section><label><input type="checkbox" id="checked"> 已逐项核对原单，包括标记冲突、单位和所有待核对项</label>
+<p>导出含敏感信息的 JSON 前，请确认在获准设备上操作。离开页面将丢失未导出内容。</p>
+<button class="primary" id="save" disabled>导出已核对数据</button></section>
+<script type="module">
+import {evaluate,sequence,order} from './lab.mjs'
+const $=id=>document.getElementById(id)
+const fields={no:'序号',name:'项目名称',value:'结果',unit:'单位',range:'参考区间',flag:'原标记'}
+const labels=document.querySelector('.labels')
+for(const title of [...Object.values(fields),'核对提示','']){
+ const span=document.createElement('span');span.textContent=title;labels.append(span)
+}
+let rows=[],photo=null,busy=false,version=0
+const sliders=['上','下','左','右'].map((side,i)=>{
+ const label=document.createElement('label'),s=document.createElement('input')
+ s.type='range';s.min=0;s.max=48;s.value=[19,20,3,3][i]
+ s.oninput=()=>{preview();if(rows.length){$('message').textContent='裁剪已调整，表格仍为旧值。请重新识别或核对。';summary()}}
+ label.append(side,s);$('crop').append(label);return s
+})
+function preview(){
+ if(!photo)return
+ const [top,bottom,left,right]=sliders.map(s=>s.value/100)
+ const w=photo.width*(1-left-right),h=photo.height*(1-top-bottom)
+ const canvas=document.createElement('canvas'),scale=Math.min(1,2200/Math.max(w,h))
+ canvas.width=Math.max(1,w*scale);canvas.height=Math.max(1,h*scale)
+ canvas.getContext('2d').drawImage(photo,photo.width*left,photo.height*top,w,h,0,0,canvas.width,canvas.height)
+ const img=$('preview');img.hidden=false;img.src=canvas.toDataURL('image/jpeg',.94)
+}
+function summary(reset=true){
+ if(reset)$('checked').checked=false
+ const states=rows.map(evaluate),issues=sequence(rows,$('total').value)
+ $('count').textContent='共 '+rows.length+' 项　红色提示 '+states.filter(s=>s.abnormal).length+' 项　待核对 '+states.filter(s=>s.review).length+' 项'
+ $('warn').textContent=issues.join(' · ')
+ $('save').disabled=busy||!rows.length||!!issues.length||!$('checked').checked
+}
+function render(){
+ $('list').replaceChildren()
+ for(const row of rows){
+   const div=document.createElement('div'),tag=document.createElement('strong'),del=document.createElement('button')
+   const paint=()=>{
+     const s=evaluate(row)
+     div.className='row';tag.textContent=s.label
+     tag.className=s.abnormal?'bad':s.review?'warn':''
+     div.querySelector('[data-key=value]').className=s.abnormal?'bad':''
+   }
+   for(const [key,title] of Object.entries(fields)){
+     const label=document.createElement('label'),span=document.createElement('span'),input=document.createElement('input')
+     span.textContent=title;input.value=row[key]||'';input.autocomplete='off';input.dataset.key=key
+     input.setAttribute('aria-label',title)
+     input.oninput=()=>{row[key]=input.value;paint();summary()}
+     label.append(span,input);div.append(label)
+   }
+   del.textContent='删除';del.onclick=()=>{if(confirm('删除这一行？')){rows=rows.filter(r=>r!==row);render()}}
+   div.append(tag,del);$('list').append(div);paint()
+ }
+ summary()
+}
+function lock(on){
+ busy=on
+ document.querySelectorAll('input,button').forEach(el=>el.disabled=on)
+ $('read').disabled=on||!photo
+ $('clear').disabled=false
+ summary()
+}
+function reset(){
+ version++;photo?.close();photo=null;rows=[];$('total').value='';$('message').textContent=''
+ $('preview').hidden=true;$('preview').removeAttribute('src');render();lock(false)
+}
+$('clear').onclick=()=>{reset();$('file').value=''}
+$('file').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return
+ e.target.value=''
+ if(rows.length&&!confirm('更换照片将清空本次结果，继续吗？'))return
+ reset();const id=version;lock(true)
+ try{
+   const bitmap=await createImageBitmap(file)
+   if(id!==version){bitmap.close();return}
+   photo=bitmap;preview()
+ }catch{if(id===version)$('message').textContent='无法打开图片，请换用 JPG 或 PNG。'}
+ finally{if(id===version)lock(false)}
+}
+$('read').onclick=async()=>{
+ if(!photo||busy||rows.length&&!confirm('识别成功后将覆盖当前结果，继续吗？'))return
+ const id=version;lock(true);$('message').textContent='本机转录中，请稍候…'
+ try{
+   const res=await fetch('/lab-read',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify([$('preview').src.split(',')[1]])})
+   if(!res.ok)throw Error()
+   const data=await res.json()
+   if(id!==version)return
+   rows=data.rows.sort(order);$('total').value=data.total;render()
+   $('message').textContent='已生成草稿。请对照原图核实总项数，特别检查末行。'
+ }catch{if(id===version)$('message').textContent='识别失败，请检查 Ollama 和模型，也可手动补录。'}
+ finally{if(id===version)lock(false)}
+}
+$('sort').onclick=()=>{rows.sort(order);render()}
+$('total').oninput=()=>summary()
+$('checked').onchange=()=>summary(false)
+$('add').onclick=()=>{
+ const used=new Set(rows.map(r=>+r.no));let n=1;while(used.has(n))n++
+ const row={no:String(n),name:'',value:'',range:'',unit:'',flag:''}
+ rows.push(row);rows.sort(order);render()
+ $('list').children[rows.indexOf(row)].querySelector('[data-key=name]').focus()
+}
+$('save').onclick=()=>{
+ summary(false);if($('save').disabled)return
+ const result={total:rows.length,rows:[...rows].sort(order).map(r=>({...r,...evaluate(r)}))}
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}))
+ a.download='lab-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+}
+render()
+</script></html>
