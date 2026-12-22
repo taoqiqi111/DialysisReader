@@ -1,0 +1,30 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' file:; img-src data:; style-src 'unsafe-inline'; base-uri 'none'">
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#eff5f4;color:#163b40;max-width:720px;padding:18px 12px;font:16px/1.6 sans-serif}
+h1{font-size:24px;margin:0}small,p{font-size:14px;color:#486568}section,article{padding:14px;margin:12px 0;border-radius:16px;background:white}
+button,select,input{font:inherit;color:inherit;border:1px solid #b2cbca;border-radius:9px;min-width:0;width:100%;padding:9px;background:white}
+button{border:none;background:#dcefeb;color:#006358;font-weight:bold}button:disabled{opacity:.45}.primary{color:white;background:#006859;margin-top:10px}
+.flex{display:flex;gap:6px;margin:10px 0}select{font-weight:bold}canvas,img{width:100%;display:block;margin:10px 0}canvas{max-height:46vh;object-fit:contain}
+label{display:block;font-size:14px}input{font-size:16px}input[type=checkbox]{width:auto}input[type=range]{padding:0;accent-color:#006859}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}strong{color:#006859}.red{color:#b00024;font-weight:bold;background:#fff1f3}.warn,#msg{color:#995300}
+article button{width:auto;padding:4px 10px;float:right}summary{color:#006859;padding:8px 0}#status{position:sticky;top:0;background:#eff5f4;padding:6px}
+</style>
+<h1>透析随访　<small>离线版 · 核对草稿</small></h1>
+<section><select id="mode"></select>
+<div class="flex"><button id="camera">拍照</button><button id="pick">相册</button><button id="reset">清空</button></div>
+<small>选择版式，框住数据行，排除标题和页脚。长图需先后处理两单，切换前请导出。</small>
+<canvas id="preview" width="1" height="1" style="display:none"></canvas>
+<details><summary>调整识别区域和列分隔线</summary><div id="controls"></div></details>
+<label id="numberLine"><input type="checkbox" id="number"> 原单有连续数字序号</label>
+<button class="primary" id="scan" disabled>开始本机识别</button>
+<div id="msg" role="status"></div></section>
+<div id="status"></div><div id="rows"></div>
+<section><div id="labExtras"><button id="add">＋ 补录化验项目</button>
+<label>对照原件填写实际总项数<input id="total" type="number" min="1" placeholder="请独立核对末行"></label></div>
+<p>核对所有文字、单位、小数和箭头。缺失区间不推断。结果仅供转录，导出文件含敏感信息，请选手机本地目录。</p>
+<label><input type="checkbox" id="ok"> 已逐项对照原件核实</label>
+<button class="primary" id="save" disabled>导出已核对 JSON</button></section>
+<script src="rules.js"></script><script src="layout.js"></script><script src="reader.js"></script>
+</html>

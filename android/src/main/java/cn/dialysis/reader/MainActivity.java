@@ -1,0 +1,139 @@
+package cn.dialysis.reader;
+
+import android.app.Activity;
+import android.content.*;
+import android.graphics.*;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.view.WindowManager;
+import android.webkit.*;
+import android.widget.Toast;
+import androidx.core.content.FileProvider;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.*;
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions;
+import org.json.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.*;
+
+public final class MainActivity extends Activity {
+    private WebView web;
+    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private TextRecognizer ocr;
+    private File photo;
+    private String output;
+    private Uri cameraUri() {
+        return FileProvider.getUriForFile(this,"cn.dialysis.reader.photos",photo);
+    }
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        photo=new File(getCacheDir(),"capture/current.jpg");
+        photo.getParentFile().mkdirs();
+        if(state==null)photo.delete();
+        ocr=TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build());
+        web=new WebView(this);
+        setContentView(web);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setBlockNetworkLoads(true);
+        web.getSettings().setAllowContentAccess(false);
+        web.getSettings().setAllowFileAccess(false);
+        web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){return true;}
+        });
+        web.addJavascriptInterface(new Bridge(),"Device");
+        web.loadUrl("file:///android_asset/reader.html");
+    }
+    private void js(String code){
+        runOnUiThread(()->{if(!isDestroyed())web.evaluateJavascript(code,null);});
+    }
+    private void message(String s){
+        runOnUiThread(()->Toast.makeText(this,s,Toast.LENGTH_LONG).show());
+    }
+    public class Bridge {
+        @JavascriptInterface public void choose(boolean camera){
+            runOnUiThread(()->{
+                try{
+                    if(!camera){
+                        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),1);
+                        return;
+                    }
+                    photo.delete();
+                    Uri uri=cameraUri();
+                    Intent capture=new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                    capture.putExtra(MediaStore.EXTRA_OUTPUT,uri);
+                    capture.setClipData(ClipData.newRawUri("capture",uri));
+                    capture.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    startActivityForResult(capture,2);
+                }catch(Exception e){message("无法打开，请尝试从相册选取");}
+            });
+        }
+        @JavascriptInterface public void save(String data){
+            runOnUiThread(()->{
+                output=data;
+                try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
+                    .putExtra(Intent.EXTRA_TITLE,"review.json"),3);}
+                catch(Exception e){output=null;message("无法打开保存界面");}
+            });
+        }
+        @JavascriptInterface public void scan(String data,int token){
+            worker.execute(()->{
+                try{
+                    byte[] bytes=Base64.decode(data,Base64.DEFAULT);
+                    Bitmap b=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+                    ocr.process(InputImage.fromBitmap(b,0)).addOnSuccessListener(result->{
+                        JSONArray items=new JSONArray();
+                        for(Text.TextBlock block:result.getTextBlocks())
+                            for(Text.Line line:block.getLines())
+                                for(Text.Element word:line.getElements()){
+                                    Rect box=word.getBoundingBox();
+                                    if(box!=null)items.put(new JSONArray().put(word.getText()).put(box.left)
+                                        .put(box.centerY()).put(box.height()));
+                                }
+                        js("receive("+token+","+items.toString()+")");
+                    }).addOnFailureListener(e->js("receive("+token+",null)"))
+                      .addOnCompleteListener(t->b.recycle());
+                }catch(Exception ex){js("receive("+token+",null)");}
+            });
+        }
+    }
+    @Override protected void onActivityResult(int request,int status,Intent data){
+        super.onActivityResult(request,status,data);
+        if(status!=RESULT_OK){
+            if(request==2)photo.delete();
+            output=null;return;
+        }
+        if(request==3){
+            if(output==null||data==null){message("请重新导出");return;}
+            try(OutputStream out=getContentResolver().openOutputStream(data.getData())){
+                out.write(output.getBytes(StandardCharsets.UTF_8));message("已导出");
+            }catch(Exception e){message("导出失败");}
+            output=null;return;
+        }
+        worker.execute(()->{
+            try{
+                Uri uri=request==2?cameraUri():data.getData();
+                Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),
+                    (decoder,info,source)->{
+                        decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                        int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+                        double scale=Math.min(1d,2800d/Math.max(w,h));
+                        decoder.setTargetSize(Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)));
+                    });
+                ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                b.compress(Bitmap.CompressFormat.JPEG,95,bytes);b.recycle();
+                js("showPhoto('"+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP)+"')");
+            }catch(Exception e){message("读取失败，请换一张清晰照片");}
+            finally{if(request==2)photo.delete();}
+        });
+    }
+    @Override protected void onDestroy(){
+        worker.shutdownNow();ocr.close();web.destroy();super.onDestroy();
+    }
+}

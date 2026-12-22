@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+    namespace 'cn.dialysis.reader'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'cn.dialysis.reader'
+        minSdk 28
+        targetSdk 34
+        versionCode 1
+        versionName '0.1'
+    }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/reader')
+}
+dependencies {
+    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
+    implementation 'androidx.core:core:1.13.1'
+}
+tasks.register('bundleRules', Copy) {
+    from('../lab.mjs')
+    into(layout.buildDirectory.dir('generated/reader'))
+    rename 'lab.mjs', 'rules.js'
+    filter { line -> line.replace('export ', '') }
+}
+preBuild.dependsOn bundleRules
