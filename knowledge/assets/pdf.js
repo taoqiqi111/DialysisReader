@@ -250,6 +250,27 @@
       if(above)view.scrollTop+=a.clientHeight-before
       const c=el(a,'canvas');c.width=data.w;c.height=data.h
       c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data.pixels),data.w,data.h),0,0)
+      if(data.letters&&data.letters.length){
+        let lx=1,rx=0
+        for(const [ch,x,y,w] of data.letters){
+          if(ch==='\n'||ch===' '||x<0||x>1)continue
+          if(x<lx)lx=x
+          if(x+w>rx)rx=x+w
+        }
+        if(rx>lx+0.25)a.dataset.bounds=lx.toFixed(4)+','+rx.toFixed(4)
+      }
+      if(!a.dataset.bounds&&data.w>0&&data.h>0){
+        const px=new Uint8ClampedArray(data.pixels),step=Math.max(1,Math.floor(data.h/120))
+        let lx=data.w,rx=0
+        for(let y=0;y<data.h;y+=step){
+          const row=y*data.w*4
+          for(let x=0;x<data.w;x+=2){
+            const i=row+x*4
+            if(px[i]<242||px[i+1]<242||px[i+2]<242){if(x<lx)lx=x;if(x>rx)rx=x}
+          }
+        }
+        if(rx>lx+data.w*0.25)a.dataset.bounds=(lx/data.w).toFixed(4)+','+(rx/data.w).toFixed(4)
+      }
       const layer=el(a,'div','','layer')
       for(const [ch,x,y,w,h] of data.letters){
         if(ch==='\n'){layer.append(document.createElement('br'));continue}
@@ -454,6 +475,25 @@
     if(!pinch)return
     const p=pinch.pos;pinch=null;view.style.transform='';await layout(p)
   }))
+  async function fitContentWidth(){
+    const pos=position()
+    view.style.transform=''
+    const idx=continuous?pos.n:0
+    const cur=view.children[idx]
+    let lx=0.04,rx=0.96
+    if(cur&&cur.dataset.bounds){
+      const [a,b]=cur.dataset.bounds.split(',').map(Number)
+      if(Number.isFinite(a)&&Number.isFinite(b)&&b-a>0.25){lx=a;rx=b}
+    }
+    const pad=0.02
+    const span=clamp((rx-lx)+pad*2,0.52,1)
+    const nextZoom=clamp(1/span,1,1.9)
+    zoom=Number(nextZoom.toFixed(2))
+    await layout(pos)
+    const centerRatio=clamp((lx+rx)/2,0.3,0.7)
+    view.scrollLeft=Math.max(0,Math.round(view.clientWidth*zoom*centerRatio-view.clientWidth/2))
+    say('已切白边适宽（'+Math.round(zoom*100)+'%）')
+  }
   $('more').onclick=()=>{
     panel('阅读设置')
     const row=el(sheet,'div','','row')
@@ -461,8 +501,10 @@
       continuous=!continuous;view.style.touchAction=continuous?'auto':'pan-y'
       return jump(position())
     })
-    button(row,'适应宽度',()=>{zoom=1;return jump(position())})
-    button(row,'放大',()=>{zoom=Math.min(4,zoom+.5);return jump(position())})
+    button(row,'适应宽度',()=>{closeSheet();return fitContentWidth()},'primary')
+    button(row,'原页宽',()=>{view.style.transform='';zoom=1;return jump(position())})
+    button(row,'缩小',()=>{view.style.transform='';zoom=Math.max(1,zoom-.25);return jump(position())})
+    button(row,'放大',()=>{view.style.transform='';zoom=Math.min(4,zoom+.35);return jump(position())})
     button(row,'全屏',()=>{closeSheet();screen.classList.add('full')})
     button(row,'添加标题',()=>editTitle())
     button(row,'查看知识摘录',()=>enter(true))
