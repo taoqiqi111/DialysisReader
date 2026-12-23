@@ -141,11 +141,11 @@
     .bottom-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; border-top: 1px solid var(--sep); padding: 8px 24px calc(8px + env(safe-area-inset-bottom)); display: flex; justify-content: space-around; }
     .tab-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 44px; min-width: 72px; font-size: 11px; font-weight: 600; justify-content: center; }
 
-    /* Bottom Sheet Modal */
-    .modal-mask { position: fixed; inset: 0; z-index: 50; background: rgba(10,18,24,0.46); backdrop-filter: blur(6px); display: flex; align-items: flex-end; justify-content: center; }
-    .sheet { width: 100%; max-width: 540px; max-height: 82vh; background: var(--bg); color: var(--ink); border-radius: 26px 26px 0 0; overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow-float); }
-    .sheet-head { padding: 14px 16px; border-bottom: 1px solid var(--sep); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .sheet-body { padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    /* Bottom Sheet Modal (keyboard-safe) */
+    .modal-mask { position: fixed; inset: 0; z-index: 50; background: rgba(10,18,24,0.46); backdrop-filter: blur(6px); display: flex; align-items: flex-end; justify-content: center; overflow-y: auto; }
+    .sheet { width: 100%; max-width: 540px; max-height: 88%; background: var(--bg); color: var(--ink); border-radius: 26px 26px 0 0; overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow-float); }
+    .sheet-head { padding: 14px 16px; border-bottom: 1px solid var(--sep); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
+    .sheet-body { padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); overflow-y: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
     .close-btn { width: 32px; height: 32px; border-radius: 999px; background: var(--surface-3); display: flex; align-items: center; justify-content: center; font-size: 13px; }
 
     /* Toast */
@@ -382,17 +382,39 @@
     </button>
   </nav>
 
-  <!-- MODAL: LAB ENTRY / DETAIL -->
+  <!-- MODAL: LAB ENTRY / ONLINE OCR RECOGNITION -->
   <div id="entryModal" class="modal-mask hidden">
     <div class="sheet">
       <div class="sheet-head glass">
-        <div><div id="modalRecordTitle" style="font-weight: 700;">月度化验</div><div id="modalModeText" style="font-size: 12px; color: var(--ink-2);">已保存 · 点击结果看原因</div></div>
+        <div><div id="modalRecordTitle" style="font-weight: 700;">化验单识别与录入</div><div id="modalModeText" style="font-size: 12px; color: var(--ink-2);">已保存 · 点击结果看原因</div></div>
         <div class="row" style="gap: 8px;">
           <button id="modalSaveToggle" onclick="toggleModalEdit()" class="btn-pill tap" style="background: var(--accent); color: #fff;">修改</button>
           <button onclick="closeModal('entryModal')" class="close-btn tap">✕</button>
         </div>
       </div>
-      <div id="modalRows" class="sheet-body"></div>
+      <div class="sheet-body">
+        <!-- Photo Picker + Online Vision AI Recognition Box -->
+        <div id="ocrBox" class="card pad stack-sm" style="padding: 12px;">
+          <div class="between">
+            <label class="btn-pill tap" style="background: var(--accent-soft); color: var(--accent); cursor: pointer;">
+              选择化验单照片
+              <input id="modalPhotoInput" type="file" accept="image/*" class="hidden" onchange="onModalPhotoPicked(this)" />
+            </label>
+            <button id="btnRunOcr" onclick="runOnlineLabOcr()" disabled class="btn-pill tap" style="background: var(--accent); color: #fff; opacity: .45;">开始在线识别</button>
+          </div>
+          <img id="ocrPreviewImg" class="hidden" alt="化验单预览" style="width: 100%; max-height: 180px; object-fit: contain; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border);" />
+          <div id="ocrStatus" style="font-size: 12px; color: var(--ink-2);">选择清晰化验单照片，配置在线视觉模型即可自动识别回填。</div>
+          <details id="aiConfigBox" style="font-size: 12px;">
+            <summary style="cursor: pointer; color: var(--accent); font-weight: 600;">在线识别接口设置（自动保存）</summary>
+            <div class="stack-sm" style="margin-top: 8px;">
+              <input id="aiEndpoint" class="inp" placeholder="https://接口地址/v1/chat/completions" oninput="saveAiCfg()" />
+              <input id="aiModel" class="inp" placeholder="视觉模型 ID（如 qwen-vl-max / gpt-4o-mini）" oninput="saveAiCfg()" />
+              <input id="aiKey" type="password" class="inp" placeholder="API Key" oninput="saveAiCfg()" />
+            </div>
+          </details>
+        </div>
+        <div id="modalRows" class="stack-sm"></div>
+      </div>
     </div>
   </div>
 
@@ -567,11 +589,145 @@
     };
     function handleBack() { goTab('patients'); }
 
+    const AI_CFG_KEY = 'dialysis_ai_cfg_v1';
+    let ocrBase64 = '';
+    function loadAiCfg() {
+      try {
+        const c = JSON.parse(localStorage.getItem(AI_CFG_KEY) || '{}');
+        document.getElementById('aiEndpoint').value = c.endpoint || '';
+        document.getElementById('aiModel').value = c.model || '';
+        document.getElementById('aiKey').value = c.key || '';
+      } catch {}
+    }
+    function saveAiCfg() {
+      try {
+        localStorage.setItem(AI_CFG_KEY, JSON.stringify({
+          endpoint: document.getElementById('aiEndpoint').value.trim(),
+          model: document.getElementById('aiModel').value.trim(),
+          key: document.getElementById('aiKey').value.trim()
+        }));
+      } catch {}
+    }
+
+    function loadLabImageFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxSide = 1600;
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * scale));
+          c.height = Math.max(1, Math.round(img.height * scale));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const dataUrl = c.toDataURL('image/jpeg', 0.88);
+          ocrBase64 = dataUrl;
+          const prev = document.getElementById('ocrPreviewImg');
+          prev.src = dataUrl;
+          prev.classList.remove('hidden');
+          const btn = document.getElementById('btnRunOcr');
+          btn.disabled = false;
+          btn.style.opacity = '1';
+          document.getElementById('ocrStatus').textContent = '已载入化验单照片，点击「开始在线识别」自动提取数值。';
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
     function onPhotoPicked(input) {
       if (!input.files || !input.files[0]) return;
+      const file = input.files[0];
       input.value = '';
-      openEntryModal(true, '新导入化验单');
-      showToast('已载入照片，可核对并保存');
+      openEntryModal(true, '化验单识别与录入');
+      loadLabImageFile(file);
+    }
+    function onModalPhotoPicked(input) {
+      if (!input.files || !input.files[0]) return;
+      const file = input.files[0];
+      input.value = '';
+      loadLabImageFile(file);
+    }
+
+    async function runOnlineLabOcr() {
+      if (!ocrBase64) { showToast('请先选择化验单照片'); return; }
+      const endpoint = document.getElementById('aiEndpoint').value.trim();
+      const model = document.getElementById('aiModel').value.trim();
+      const key = document.getElementById('aiKey').value.trim();
+      if (!endpoint || !model || !key) {
+        document.getElementById('aiConfigBox').open = true;
+        document.getElementById('ocrStatus').textContent = '请先填写在线视觉模型的接口地址、模型 ID 和 API Key。';
+        return;
+      }
+      const btn = document.getElementById('btnRunOcr');
+      btn.disabled = true; btn.style.opacity = '.5'; btn.textContent = '识别中…';
+      document.getElementById('ocrStatus').textContent = '正在调用在线视觉模型识别化验单…';
+      try {
+        const prompt = '请识别这张医学化验单中的检验指标，只返回严格 JSON 数组，不要多余解释。字段：[{"name":"中文项目名","code":"英文代码如Hb/K/P/Ca/Alb/iPTH/Fer/TSAT/KtV","value":"纯数字字符串","unit":"单位","range":"参考区间","flag":"↑或↓或空"}]';
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+          body: JSON.stringify({
+            model,
+            temperature: 0,
+            messages: [{
+              role: 'user',
+              content: [
+                { type: 'text', text: prompt },
+                { type: 'image_url', image_url: { url: ocrBase64 } }
+              ]
+            }]
+          })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        const raw = (json.choices && json.choices[0] && json.choices[0].message && json.choices[0].message.content) || '';
+        const match = raw.match(/\[[\s\S]*\]/);
+        if (!match) throw new Error('返回格式非 JSON');
+        const items = JSON.parse(match[0]);
+        let matched = 0;
+        const aliasMap = {
+          Hb: ['血红蛋白', 'hb', 'hgb'],
+          P: ['血磷', '无机磷', '磷', 'p', 'phos'],
+          Ca: ['血钙', '总钙', '钙', 'ca'],
+          iPTH: ['甲状旁腺', 'ipth', 'pth'],
+          K: ['血钾', '钾', 'k'],
+          Alb: ['白蛋白', 'alb'],
+          Fer: ['铁蛋白', 'fer', 'ferritin'],
+          TSAT: ['转铁蛋白饱和度', 'tsat'],
+          KtV: ['kt/v', 'spkt/v', 'ktv']
+        };
+        items.forEach(it => {
+          const nm = String(it.name || '').toLowerCase();
+          const cd = String(it.code || '').toLowerCase();
+          const val = String(it.value || '').trim();
+          if (!val) return;
+          for (const m of state.metrics) {
+            const keys = aliasMap[m.key] || [];
+            if (keys.some(k => cd === k || nm.includes(k))) {
+              m.value = val;
+              const num = parseFloat(val);
+              if (!isNaN(num)) {
+                m.series = [m.series[1] || num, m.series[2] || num, num];
+                if (num < m.refMin) { m.state = 'warn'; m.status = '偏低'; m.arrow = '↓'; m.pos = 16; }
+                else if (num > m.refMax) { m.state = 'high'; m.status = '偏高'; m.arrow = '↑'; m.pos = 88; }
+                else { m.state = 'ok'; m.status = '达标'; m.arrow = ''; m.pos = 50; }
+              }
+              matched++;
+              break;
+            }
+          }
+        });
+        persist();
+        renderModalRows(); renderCoreGrid(); renderCmp(); selectMetric(activeMetric, false);
+        document.getElementById('ocrStatus').textContent = `识别完成：共读出 ${items.length} 项，已自动回填 ${matched} 项核心指标。核对后请点右上角「保存」。`;
+        showToast('识别完成，请核对后保存');
+      } catch (err) {
+        document.getElementById('ocrStatus').textContent = '识别失败：' + (err.message || '请检查接口地址、模型 ID 或网络');
+      } finally {
+        btn.disabled = false; btn.style.opacity = '1'; btn.textContent = '开始在线识别';
+      }
     }
 
     function goTab(tab) {
@@ -802,27 +958,44 @@
         : `<div style="padding: 20px; text-align: center; font-size: 12px; color: var(--ink-3);">暂无用药记录</div>`;
     }
 
-    function openEntryModal(editMode, title = '月度化验 · 2026-12-23') {
+    function openEntryModal(editMode, title = '化验单识别与录入') {
       modalEditing = editMode;
       document.getElementById('modalRecordTitle').textContent = title;
+      document.getElementById('ocrBox').classList.toggle('hidden', !editMode);
+      loadAiCfg();
       renderModalRows();
       document.getElementById('entryModal').classList.remove('hidden');
     }
     function toggleModalEdit() {
       modalEditing = !modalEditing;
+      document.getElementById('ocrBox').classList.toggle('hidden', !modalEditing);
       if (!modalEditing) persist();
       renderModalRows(); renderCoreGrid(); renderCmp();
       showToast(modalEditing ? '已解锁修改' : '已保存，点击结果可看原因');
     }
+    function updateMetricManual(i, rawVal) {
+      const m = state.metrics[i];
+      const v = (rawVal || '').trim();
+      m.value = v || '—';
+      const num = parseFloat(v);
+      if (!isNaN(num)) {
+        m.series = [m.series[1] || num, m.series[2] || num, num];
+        if (num < m.refMin) { m.state = 'warn'; m.status = '偏低'; m.arrow = '↓'; m.pos = 16; }
+        else if (num > m.refMax) { m.state = 'high'; m.status = '偏高'; m.arrow = '↑'; m.pos = 88; }
+        else { m.state = 'ok'; m.status = '达标'; m.arrow = ''; m.pos = 50; }
+      } else {
+        m.state = 'idle'; m.status = '待录'; m.arrow = ''; m.pos = 50;
+      }
+    }
     function renderModalRows() {
       document.getElementById('modalModeText').textContent = modalEditing ? '编辑中 · 保存后可点击结果看原因' : '已保存 · 点击结果看原因';
       document.getElementById('modalSaveToggle').textContent = modalEditing ? '保存' : '修改';
-      document.getElementById('modalRows').innerHTML = state.metrics.slice(0, 6).map((m, i) => `
+      document.getElementById('modalRows').innerHTML = state.metrics.map((m, i) => `
         <div class="card pad" style="padding: 12px;">
           <div class="between">
             <span style="font-size: 13px; font-weight: 700;">${m.label} <span style="color: var(--ink-3); font-weight: 400;">${m.unit}</span></span>
             ${modalEditing
-              ? `<input value="${m.value === '—' ? '' : m.value}" placeholder="待录" oninput="state.metrics[${i}].value=this.value||'—'" class="inp num" style="width: 96px; text-align: right; font-weight: 700;" />`
+              ? `<input value="${m.value === '—' ? '' : m.value}" placeholder="待录" oninput="updateMetricManual(${i}, this.value)" class="inp num" style="width: 96px; text-align: right; font-weight: 700;" />`
               : `<button onclick="document.getElementById('mr-${i}').classList.toggle('hidden')" class="tap num" style="padding: 6px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; background: ${m.state === 'warn' ? 'var(--warn-bg)' : m.state === 'high' ? 'var(--high-bg)' : 'var(--surface-2)'}; color: ${m.state === 'warn' ? 'var(--warn)' : m.state === 'high' ? 'var(--high)' : 'var(--ink)'};">${m.value}${m.arrow}</button>`
             }
           </div>
