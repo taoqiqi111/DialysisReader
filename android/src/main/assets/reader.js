@@ -17,6 +17,17 @@ $('mode').onchange=()=>{if(allow())change();else $('mode').value=mode}
 $('pick').onclick=()=>{if(allow())Device.choose(false)}
 $('camera').onclick=()=>{if(allow())Device.choose(true)}
 $('reset').onclick=()=>{if(allow()){photo=null;$('preview').width=1;change()}}
+$('rotate').onclick=()=>{
+  if(!photo||busy||!allow())return
+  const c=document.createElement('canvas')
+  c.width=photo.height;c.height=photo.width
+  const ctx=c.getContext('2d')
+  ctx.translate(c.width/2,c.height/2);ctx.rotate(Math.PI/2)
+  ctx.drawImage(photo,-photo.width/2,-photo.height/2)
+  const img=new Image()
+  img.onload=()=>{photo=img;change()}
+  img.src=c.toDataURL('image/jpeg',.95)
+}
 function showPhoto(data){
   const image=new Image()
   image.onload=()=>{photo=image;change()}
@@ -52,7 +63,7 @@ function bands(){
 }
 function boxes(){return isFollow()?followBoxes(preset.box,preset.header):bands().flat()}
 function draw(){
- const c=$('preview');c.style.display=photo?'block':'none';$('openSheet').disabled=$('scan').disabled=!photo||busy
+ const c=$('preview');c.style.display=photo?'block':'none';$('rotate').disabled=$('openSheet').disabled=$('scan').disabled=!photo||busy
  if(!photo)return
  c.width=photo.width;c.height=photo.height
  const ctx=c.getContext('2d');ctx.drawImage(photo,0,0);ctx.lineWidth=Math.max(2,c.width/480)
@@ -161,6 +172,7 @@ $('add').onclick=()=>{
  let n=1;while(rows.some(r=>+r.no===n))n++
  rows.push({no:String(n),name:'',value:'',range:'',unit:'',flag:''});rows.sort(order);render()
 }
+$('sort').onclick=()=>{rows.sort(order);render()}
 $('total').oninput=()=>summary()
 $('ok').onchange=()=>summary(false)
 $('save').onclick=()=>{

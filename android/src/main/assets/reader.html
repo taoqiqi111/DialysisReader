@@ -13,7 +13,7 @@ article button{width:auto;padding:4px 10px;float:right}summary{color:#006859;pad
 </style>
 <h1>透析随访　<small>本机 / 云端 AI</small></h1>
 <section><select id="mode"></select>
-<div class="flex"><button id="camera">拍照</button><button id="pick">相册</button><button id="reset">清空</button></div>
+<div class="flex"><button id="camera">拍照</button><button id="pick">相册</button><button id="rotate" disabled>旋转 90°</button><button id="reset">清空</button></div>
 <small>选择版式，框住数据行，排除标题和页脚。长图可在云端模式中同时识别上下两单。</small>
 <canvas id="preview" width="1" height="1" style="display:none"></canvas>
 <details><summary>调整识别区域和列分隔线</summary><div id="controls"></div></details>
@@ -77,7 +77,7 @@ article button{width:auto;padding:4px 10px;float:right}summary{color:#006859;pad
 <strong id="suggestion"></strong>
 <button id="apply" class="primary" disabled>采用候选值并重新核对</button></section>
 </div>
-<section><div id="labExtras"><button id="add">＋ 补录化验项目</button>
+<section><div id="labExtras"><div class="flex"><button id="add">＋ 补录化验项目</button><button id="sort">按序号排序</button></div>
 <label>对照原件填写实际总项数<input id="total" type="number" min="1" placeholder="请独立核对末行"></label></div>
 <p>核对所有文字、单位、小数和箭头。缺失区间不推断。结果仅供转录，导出文件含敏感信息，请选手机本地目录。</p>
 <label><input type="checkbox" id="ok"> 已逐项对照原件核实</label>
