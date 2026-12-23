@@ -125,6 +125,7 @@ $('scan').onclick=async()=>{
  finally{lock(false)}
 }
 function summary(reset=true){
+ if(typeof DialysisKB!=='undefined')DialysisKB.update('kb',isFollow()?[]:rows)
  if(reset)$('ok').checked=false
  const errors=isFollow()?[]:sequence(rows,$('total').value)
  $('status').textContent=rows.length?(isFollow()?'随访信息 · 请核对手写字':'共 '+rows.length+' 项 · 标红 '+rows.filter(r=>judgeRow(r).abnormal).length+' 项　'+errors.join(' · ')):''

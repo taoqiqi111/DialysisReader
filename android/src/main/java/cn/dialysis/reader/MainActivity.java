@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.*;
 
 public final class MainActivity extends Activity {
+    private ValueCallback<Uri[]> kitCallback;
     private WebView web;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private TextRecognizer ocr;
@@ -47,7 +48,19 @@ public final class MainActivity extends Activity {
         web.getSettings().setBlockNetworkLoads(true);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setAllowFileAccess(false);
-        web.setWebChromeClient(new WebChromeClient());
+        web.getSettings().setDomStorageEnabled(true);
+        web.addJavascriptInterface(new cn.dialysis.kb.RagSearch(this),"RagSearch");
+        web.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params){
+                if(kitCallback!=null) return false;
+                kitCallback=cb;
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json"), 71);
+                } catch(ActivityNotFoundException e) { kitCallback=null; return false; }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){return true;}
         });
@@ -148,6 +161,11 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int status,Intent data){
         super.onActivityResult(request,status,data);
+        if(request==71){
+            if(kitCallback!=null)kitCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(status,data));
+            kitCallback=null;
+            return;
+        }
         if(status!=RESULT_OK){
             if(request==2)photo.delete();
             output=null;return;

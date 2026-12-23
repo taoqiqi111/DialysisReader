@@ -291,7 +291,7 @@
             <h3 style="margin: 0; font-size: 15px; font-weight: 700;">核心指标概览</h3>
             <button onclick="toggleReasonBox()" class="tap" style="font-size: 12px; font-weight: 600; color: var(--accent);">指标解读</button>
           </div>
-          <div id="coreGrid" class="core-grid"></div>
+          <div id="kb"></div><div id="coreGrid" class="core-grid"></div>
           <div id="reasonBox" class="hidden" style="border-radius: 15px; padding: 12px; background: var(--surface-2); border: 1px solid var(--border); font-size: 12px;">
             <div class="between" style="margin-bottom: 4px;">
               <strong id="reasonTitle"></strong>
@@ -413,7 +413,7 @@
             </div>
           </details>
         </div>
-        <div id="modalRows" class="stack-sm"></div>
+        <div id="kbDraft"></div><div id="modalRows" class="stack-sm"></div>
       </div>
     </div>
   </div>
@@ -501,7 +501,9 @@
 
   <div id="toast" class="toast hidden"></div>
 
+  <script src="knowledge-pack.js"></script><script src="trace.js"></script><script src="knowledge.js"></script>
   <script>
+    DialysisKB.mount("kb"); DialysisKB.mount("kbDraft");
     const STORE_KEY = 'dialysis_reader_app_v2';
     const emptyMetricsTemplate = () => ([
       { key: 'Hb', label: '血红蛋白', value: '—', unit: 'g/L', ref: '115–150', refMin: 115, refMax: 150, pos: 50, status: '待录', state: 'idle', arrow: '', series: [0, 0, 0], causes: '• 促红细胞生成素（EPO）生成不足\n• 缺铁、叶酸或维生素 B12 缺乏\n• 急/慢性失血（消化道、管路残血）\n• 慢性炎症或骨髓造血抑制' },
@@ -526,6 +528,12 @@
       try { const raw = localStorage.getItem(STORE_KEY); return raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(defaultState)); }
       catch { return JSON.parse(JSON.stringify(defaultState)); }
     })();
+    // Existing shared values belong to the unassigned workspace only.
+    function bucket() {
+      return state.patients.find(p => p.id === activePatientId) || state;
+    }
+    function metrics() { const b=bucket(); return b.metrics || (b.metrics=emptyMetricsTemplate()); }
+    function medicationList() { const b=bucket(); return b.patientMeds || (b.patientMeds=[]); }
     function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {} }
 
     const drugs = [
@@ -573,7 +581,7 @@
       t.textContent = msg; t.classList.remove('hidden');
       clearTimeout(window._tt); window._tt = setTimeout(() => t.classList.add('hidden'), 2000);
     }
-    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function closeModal(id) { if(id==='entryModal'){resetPhoto();renderCoreGrid();renderCmp()} document.getElementById(id).classList.add('hidden'); }
     function anyModalOpen() {
       for (const id of ['entryModal', 'basicModal', 'drugModal', 'reminderModal', 'calcModal']) {
         if (!document.getElementById(id).classList.contains('hidden')) return id;
@@ -590,7 +598,15 @@
     function handleBack() { goTab('patients'); }
 
     const AI_CFG_KEY = 'dialysis_ai_cfg_v1';
-    let ocrBase64 = '';
+    let ocrBase64 = '', photoSession=0;
+    function resetPhoto() {
+      photoSession++;
+      ocrBase64='';
+      const preview=document.getElementById('ocrPreviewImg');
+      preview.removeAttribute('src'); preview.classList.add('hidden');
+      document.getElementById('ocrStatus').textContent='';
+      document.getElementById('btnRunOcr').disabled=true;
+    }
     function loadAiCfg() {
       try {
         const c = JSON.parse(localStorage.getItem(AI_CFG_KEY) || '{}');
@@ -611,10 +627,12 @@
 
     function loadLabImageFile(file) {
       if (!file) return;
+      resetPhoto(); const session=photoSession;
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
+          if(session!==photoSession)return;
           const maxSide = 1600;
           const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
           const c = document.createElement('canvas');
@@ -664,6 +682,7 @@
       btn.disabled = true; btn.style.opacity = '.5'; btn.textContent = '识别中…';
       document.getElementById('ocrStatus').textContent = '正在调用在线视觉模型识别化验单…';
       try {
+        const owner = bucket(), session=photoSession;
         const prompt = '请识别这张医学化验单中的检验指标，只返回严格 JSON 数组，不要多余解释。字段：[{"name":"中文项目名","code":"英文代码如Hb/K/P/Ca/Alb/iPTH/Fer/TSAT/KtV","value":"纯数字字符串","unit":"单位","range":"参考区间","flag":"↑或↓或空"}]';
         const res = await fetch(endpoint, {
           method: 'POST',
@@ -698,16 +717,20 @@
           TSAT: ['转铁蛋白饱和度', 'tsat'],
           KtV: ['kt/v', 'spkt/v', 'ktv']
         };
+        if(session!==photoSession || owner !== bucket() || document.getElementById('entryModal').classList.contains('hidden')) return;
+        const hbs = items.filter(it => /^(血红蛋白|hb|hgb|血红蛋白[(（]hgb?[)）])$/i.test(String(it.name || '').trim()) || /^(hb|hgb)$/i.test(it.code || ''));
+        const hbProblem = hbs.length > 1 || hbs.some(it => DialysisKB.hbValue(it.value,it.unit) === null);
         items.forEach(it => {
           const nm = String(it.name || '').toLowerCase();
           const cd = String(it.code || '').toLowerCase();
           const val = String(it.value || '').trim();
-          if (!val) return;
-          for (const m of state.metrics) {
+          if (!/^\d+(\.\d+)?$/.test(val)) return;
+          for (const m of metrics()) {
             const keys = aliasMap[m.key] || [];
-            if (keys.some(k => cd === k || nm.includes(k))) {
-              m.value = val;
-              const num = parseFloat(val);
+            if (m.key === 'Hb' ? hbs.includes(it) : keys.some(k => cd === k || nm.trim() === k || (k.length>1 && nm.includes(k)))) {
+              if(m.key === 'Hb' && hbProblem) return;
+              m.value = m.key === 'Hb' ? String(DialysisKB.hbValue(val,it.unit)) : val;
+              const num = parseFloat(m.value);
               if (!isNaN(num)) {
                 m.series = [m.series[1] || num, m.series[2] || num, num];
                 if (num < m.refMin) { m.state = 'warn'; m.status = '偏低'; m.arrow = '↓'; m.pos = 16; }
@@ -719,9 +742,9 @@
             }
           }
         });
-        persist();
+        if(hbProblem) updateMetricManual(0,'');
         renderModalRows(); renderCoreGrid(); renderCmp(); selectMetric(activeMetric, false);
-        document.getElementById('ocrStatus').textContent = `识别完成：共读出 ${items.length} 项，已自动回填 ${matched} 项核心指标。核对后请点右上角「保存」。`;
+        document.getElementById('ocrStatus').textContent = `${hbProblem?"Hb 重复或单位、数值异常，请立即核对并手填。":""}识别完成：共读出 ${items.length} 项，已自动回填 ${matched} 项核心指标。核对后请点右上角「保存」。`;
         showToast('识别完成，请核对后保存');
       } catch (err) {
         document.getElementById('ocrStatus').textContent = '识别失败：' + (err.message || '请检查接口地址、模型 ID 或网络');
@@ -731,7 +754,8 @@
     }
 
     function goTab(tab) {
-      currentView = tab;
+      currentView = tab; activePatientId = null;
+      renderCoreGrid(); renderCmp(); renderPatientMeds();
       document.getElementById('page-home').classList.toggle('hidden', tab !== 'home');
       document.getElementById('page-patients').classList.toggle('hidden', tab !== 'patients');
       document.getElementById('page-detail').classList.add('hidden');
@@ -750,6 +774,10 @@
       const p = state.patients.find(x => x.id === id);
       if (!p) return;
       currentView = 'detail'; activePatientId = id;
+      selectMetric(activeMetric, false);
+      document.getElementById('reasonBody').textContent='';
+      document.getElementById('reasonTitle').textContent='';
+      document.getElementById('reasonBox').classList.add('hidden');
       const b = p.basic || emptyForm();
       document.getElementById('dAvatar').textContent = (p.name || '患').slice(-1);
       document.getElementById('dName').textContent = p.name;
@@ -845,7 +873,8 @@
     }
 
     function renderCoreGrid() {
-      document.getElementById('coreGrid').innerHTML = state.metrics.map(m => {
+      DialysisKB.update('kb', metrics());
+      document.getElementById('coreGrid').innerHTML = metrics().map(m => {
         const bg = m.state === 'warn' ? 'var(--warn-bg)' : m.state === 'high' ? 'var(--high-bg)' : m.state === 'ok' ? 'var(--ok-bg)' : 'var(--surface-2)';
         const bd = m.state === 'warn' ? 'var(--warn-bd)' : m.state === 'high' ? 'var(--high-bd)' : m.state === 'ok' ? 'var(--ok-bd)' : 'var(--border)';
         const sc = m.state === 'warn' ? 'var(--warn)' : m.state === 'high' ? 'var(--high)' : m.state === 'ok' ? 'var(--ok)' : 'var(--ink-3)';
@@ -864,7 +893,7 @@
     }
     function selectMetric(key, showReason) {
       activeMetric = key;
-      const m = state.metrics.find(x => x.key === key) || state.metrics[0];
+      const m = metrics().find(x => x.key === key) || metrics()[0];
       if (showReason) {
         document.getElementById('reasonBox').classList.remove('hidden');
         document.getElementById('reasonTitle').textContent = `${m.label}（${m.value}${m.unit ? ' ' + m.unit : ''}）· 目标 ${m.ref}`;
@@ -885,7 +914,7 @@
       renderCmp();
     }
     function renderCmp() {
-      const rows = state.metrics.filter(m => m.value !== '—' && (cmpFilter === 'all' || m.state === 'warn' || m.state === 'high'));
+      const rows = metrics().filter(m => m.value !== '—' && (cmpFilter === 'all' || m.state === 'warn' || m.state === 'high'));
       document.getElementById('cmpBody').innerHTML = rows.length ? rows.map(m => {
         const sel = m.key === activeMetric;
         const sc = m.state === 'warn' ? 'var(--warn)' : m.state === 'high' ? 'var(--high)' : 'var(--ink)';
@@ -953,13 +982,13 @@
       document.getElementById('basicSummaryRows').innerHTML = rows.join('');
     }
     function renderPatientMeds() {
-      document.getElementById('patientMedsList').innerHTML = state.patientMeds.length
-        ? state.patientMeds.map(m => `<div class="list-item" style="font-size: 13px;"><strong>${m.name}</strong><span style="color: var(--ink-2); font-size: 12px;">${m.dose}</span></div>`).join('')
+      document.getElementById('patientMedsList').innerHTML = medicationList().length
+        ? medicationList().map(m => `<div class="list-item" style="font-size: 13px;"><strong>${m.name}</strong><span style="color: var(--ink-2); font-size: 12px;">${m.dose}</span></div>`).join('')
         : `<div style="padding: 20px; text-align: center; font-size: 12px; color: var(--ink-3);">暂无用药记录</div>`;
     }
 
     function openEntryModal(editMode, title = '化验单识别与录入') {
-      modalEditing = editMode;
+      resetPhoto(); modalEditing = editMode;
       document.getElementById('modalRecordTitle').textContent = title;
       document.getElementById('ocrBox').classList.toggle('hidden', !editMode);
       loadAiCfg();
@@ -974,9 +1003,10 @@
       showToast(modalEditing ? '已解锁修改' : '已保存，点击结果可看原因');
     }
     function updateMetricManual(i, rawVal) {
-      const m = state.metrics[i];
-      const v = (rawVal || '').trim();
+      const m = metrics()[i];
+      const v = (rawVal || '').trim().replace(/[<>&"']/g,'');
       m.value = v || '—';
+      DialysisKB.update('kbDraft', metrics());
       const num = parseFloat(v);
       if (!isNaN(num)) {
         m.series = [m.series[1] || num, m.series[2] || num, num];
@@ -988,9 +1018,10 @@
       }
     }
     function renderModalRows() {
+      DialysisKB.update('kbDraft', metrics());
       document.getElementById('modalModeText').textContent = modalEditing ? '编辑中 · 保存后可点击结果看原因' : '已保存 · 点击结果看原因';
       document.getElementById('modalSaveToggle').textContent = modalEditing ? '保存' : '修改';
-      document.getElementById('modalRows').innerHTML = state.metrics.map((m, i) => `
+      document.getElementById('modalRows').innerHTML = metrics().map((m, i) => `
         <div class="card pad" style="padding: 12px;">
           <div class="between">
             <span style="font-size: 13px; font-weight: 700;">${m.label} <span style="color: var(--ink-3); font-weight: 400;">${m.unit}</span></span>
@@ -1048,7 +1079,7 @@
       const summary = [b.freq, b.hdModel ? 'HD ' + b.hdModel : '', b.hdfModel ? 'HDF ' + b.hdfModel : ''].filter(Boolean).join(' · ');
       if (isCreatingPatient) {
         const n = String(state.patients.length + 1).padStart(2, '0');
-        const id = 'P' + Date.now().toString().slice(-4);
+        const id = 'P' + Date.now().toString();
         state.patients.unshift({
           id, name, meta: [b.sex, b.age ? b.age + '岁' : '', b.freq].filter(Boolean).join(' · '),
           access: b.access, accessShort: shortOf(b.access),
@@ -1068,7 +1099,7 @@
     }
 
     function openDrugModal(pickMode) { drugPickMode = pickMode; renderDrugs(); document.getElementById('drugModal').classList.remove('hidden'); }
-    function addMedToPatient(name) { state.patientMeds.unshift({ name, dose: '常规剂量 · 待调整' }); persist(); renderPatientMeds(); closeModal('drugModal'); showToast('已加入用药：' + name); }
+    function addMedToPatient(name) { medicationList().unshift({ name, dose: '常规剂量 · 待调整' }); persist(); renderPatientMeds(); closeModal('drugModal'); showToast('已加入用药：' + name); }
     function renderDrugs() {
       const q = (document.getElementById('drugSearch').value || '').trim().toLowerCase();
       document.getElementById('drugList').innerHTML = drugs.filter(d => !q || (d.name + d.cat + d.use).toLowerCase().includes(q)).map(d => `

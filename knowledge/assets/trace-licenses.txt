@@ -1,0 +1,53 @@
+MIT License
+
+Copyright (c) 2026 Todd Gray
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+# Disclaimer
+
+traceable-cds is not a medical device. It is a software library intended for educational, research, and decision-support purposes. It is not FDA-cleared, CE-marked, or otherwise certified for clinical use. The starter rule pack, risk score library, and pretrained neural network models are illustrative and are not substitutes for licensed drug interaction databases (such as First Databank, Lexicomp, or Multum) or validated clinical risk models in production clinical settings.
+
+The pretrained neural network models shipped with this library were trained on synthetic data. Their outputs do not reflect performance on real patient populations and must not be used for clinical prediction without retraining and validation on representative, locally-relevant data.
+
+Output from this software does not constitute medical advice. All clinical decisions remain the responsibility of a qualified, licensed healthcare professional exercising independent judgment. The authors and contributors disclaim all liability for clinical outcomes arising from the use or misuse of this software.
+
+If you deploy this software in a setting where it influences patient care, you are responsible for: rule curation, score validation, model retraining and validation against locally-representative data, regulatory compliance in your jurisdiction, ongoing maintenance as drug labels and clinical guidelines change, integration testing with your EHR, and clinical review by qualified personnel.
+
+The MIT license under which this software is distributed includes the standard "AS IS" warranty disclaimer. Please read it.
+The MIT License (MIT)
+
+Copyright (c) 2022 Paul Miller (https://paulmillr.com)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the “Software”), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

@@ -1,0 +1,22 @@
+// Only opt-in local builds can embed a private document.
+def pack = providers.gradleProperty("privateKnowledge")
+def bundled = layout.buildDirectory.dir("generated/kb")
+android.sourceSets.main.assets.srcDir bundled
+def prepareKnowledge = tasks.register('prepareKnowledge') {
+    if (pack.isPresent()) inputs.file(file(pack.get()))
+    inputs.property("privateEnabled", pack.isPresent())
+    outputs.dir(bundled)
+    doLast {
+        def dest = bundled.get().file('knowledge-pack.js').asFile
+        dest.parentFile.mkdirs()
+        def data = ''
+        if (pack.isPresent()) {
+            if (System.getenv("GITHUB_ACTIONS")) throw new GradleException("Private pack blocked on Actions")
+            def source = file(pack.get())
+            if (source.length() > 3000000) throw new GradleException("Pack too large")
+            data = source.bytes.encodeBase64().toString()
+        }
+        dest.setText("window.privateKnowledgeBase64='" + data + "';", "UTF-8")
+    }
+}
+preBuild.dependsOn prepareKnowledge

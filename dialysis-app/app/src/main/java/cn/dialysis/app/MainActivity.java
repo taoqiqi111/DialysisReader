@@ -88,12 +88,14 @@ public class MainActivity extends AppCompatActivity {
                 filePathCallback = callback;
                 Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("image/*");
-                fileChooserLauncher.launch(Intent.createChooser(intent, "选择化验单照片"));
+                boolean kb = java.util.Arrays.asList(params.getAcceptTypes()).contains("application/json");
+                intent.setType(kb ? "application/json" : "image/*");
+                fileChooserLauncher.launch(Intent.createChooser(intent, kb ? "导入私有资料包" : "选择化验单照片"));
                 return true;
             }
         });
 
+        webView.addJavascriptInterface(new cn.dialysis.kb.RagSearch(this), "RagSearch");
         webView.loadUrl("file:///android_asset/index.html");
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {

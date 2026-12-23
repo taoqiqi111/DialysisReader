@@ -48,3 +48,7 @@ node server.mjs
 - 选择 OpenRouter 或阿里云百炼（北京、新加坡），选择预设视觉模型或输入该服务可用的模型 ID。使用对应服务的 API Key。请勿把密钥写入代码、提交仓库或在聊天中发送。
 - 每次查看最终 JPEG 预览并确认。浏览器将裁片、服务选择、模型 ID 及本次密钥发给同源 /api/recognize，后端仅向预设服务发出一次请求。OpenRouter 可能路由至其他模型提供商。本站代码不持久化图片、密钥或结果，提供商另有计费与数据处理政策。取消等待不会撤回已发出的请求。请仅用虚拟或获授权且脱敏的数据。
 - 在根目录运行 `node online/build.mjs --worker` 生成包含前端与接口的单个 Worker ES 模块 online/dist/index.js。部署到有访问控制的私有 Worker 环境。单独执行 `node online/build.mjs` 只生成前端静态资源，缺少同源接口时无法使用云识别。运行 `node online/vision-test.mjs` 测试模拟响应、裁片数量、字段、长图拆分和构建产物。测试不调用付费模型，不代表识别准确率。
+
+## 血透知识库
+
+两个 Android 工程共享 [文档导入、离线复核和 RAGFlow 检索](knowledge/README.md)。演示规则待审核，私有资料不会随公开源码分发。

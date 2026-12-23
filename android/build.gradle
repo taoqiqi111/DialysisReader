@@ -2,6 +2,8 @@ plugins { id 'com.android.application' version '8.7.3' }
 android {
     namespace 'cn.dialysis.reader'
     compileSdk 35
+    sourceSets.main.assets.srcDir '../knowledge/assets'
+    sourceSets.main.java.srcDir '../knowledge/java'
     defaultConfig {
         applicationId 'cn.dialysis.reader'
         minSdk 28
@@ -24,3 +26,4 @@ tasks.register('bundleRules', Copy) {
     filter { line -> line.replace('export ', '') }
 }
 preBuild.dependsOn bundleRules
+apply from: '../knowledge/private.gradle'

@@ -2,9 +2,10 @@ name: Build DialysisReader App APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feature/dialysis-knowledge ]
     paths:
       - 'dialysis-app/**'
+      - 'knowledge/**'
       - '.github/workflows/build-app-v2.yml'
   workflow_dispatch:
 
@@ -33,7 +34,11 @@ jobs:
           gradle-version: 8.11.1
 
       - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+        run: |
+          node ../knowledge/test.mjs
+          gradle assembleDebug --no-daemon
+          unzip -Z1 app/build/outputs/apk/debug/app-debug.apk > listing.txt
+          for file in trace.js knowledge.js knowledge-pack.js trace-licenses.txt; do grep -Fx "assets/$file" listing.txt; done
 
       - name: Prepare Release APK
         run: cp app/build/outputs/apk/debug/app-debug.apk DialysisReader-v1.0.0.apk
@@ -46,6 +51,7 @@ jobs:
           retention-days: 30
 
       - name: Publish to GitHub Releases
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.0
