@@ -117,6 +117,14 @@ public final class MainActivity extends Activity {
                 catch(Exception ex){js("candidate("+id+",null)");}
             });
         }
+        @JavascriptInterface public void readSheet(String endpoint,String model,String key,String type,String images,int id){
+            review.execute(()->{
+                try{
+                    String answer=CloudReview.sheet(getApplicationContext(),endpoint,model,key,type,images);
+                    js("sheetReply("+id+","+quoted(answer)+")");
+                }catch(Exception ex){js("sheetReply("+id+",null)");}
+            });
+        }
         @JavascriptInterface public void scan(String data,int token){
             worker.execute(()->{
                 try{

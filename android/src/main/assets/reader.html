@@ -11,14 +11,43 @@ label{display:block;font-size:14px}input{font-size:16px}input[type=checkbox]{wid
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}strong{color:#006859}.red{color:#b00024;font-weight:bold;background:#fff1f3}.warn,#msg{color:#995300}
 article button{width:auto;padding:4px 10px;float:right}summary{color:#006859;padding:8px 0}#status{position:sticky;top:0;background:#eff5f4;padding:6px}
 </style>
-<h1>透析随访　<small>本地优先 · 核对草稿</small></h1>
+<h1>透析随访　<small>本机 / 云端 AI</small></h1>
 <section><select id="mode"></select>
 <div class="flex"><button id="camera">拍照</button><button id="pick">相册</button><button id="reset">清空</button></div>
-<small>选择版式，框住数据行，排除标题和页脚。长图需先后处理两单，切换前请导出。</small>
+<small>选择版式，框住数据行，排除标题和页脚。长图可在云端模式中同时识别上下两单。</small>
 <canvas id="preview" width="1" height="1" style="display:none"></canvas>
 <details><summary>调整识别区域和列分隔线</summary><div id="controls"></div></details>
 <label id="numberLine"><input type="checkbox" id="number"> 原单有连续数字序号</label>
 <button class="primary" id="scan" disabled>开始本机识别</button>
+<button id="openSheet" disabled>云端 AI 识别整单</button>
+<button id="returnSheet" hidden>查看本次 AI 草稿</button>
+<style>
+#sheet{position:fixed;inset:0;overflow:auto;background:#eff5f4;padding:12px;z-index:5}
+#sheet select,#sheet input:not([type=checkbox]){margin:5px 0 12px}
+#sheet canvas{max-height:none;touch-action:none;border:1px solid #9bbbb9}
+#sheet p{overflow-wrap:anywhere}
+#sheet .red{display:block}#sheet summary{font-size:15px}
+</style>
+<div id="sheet" hidden>
+<button id="closeSheet">‹ 返回 · 清除本次云端草稿</button>
+<section><strong id="sheetTitle"></strong>
+<label id="demoLine"><input id="demoHead" type="checkbox"> 同时发送虚拟表头（仅限虚拟数据）</label>
+<label id="pairLine"><input id="bothSheets" type="checkbox"> 同时识别长图上下两份化验单</label>
+<p id="sheetHint"></p>
+<p>下方仅显示将发送的选区。拖动涂黑敏感信息；范围不准请返回调整。切换选项或恢复裁片会清除遮挡。</p>
+<div id="sheetCrops"></div>
+<button id="restoreSheet">恢复裁片</button></section>
+<section><strong>选择视觉模型</strong>
+<label>服务商<select id="sheetService"></select></label>
+<label>HTTPS 接口<input id="sheetUrl" type="url" autocomplete="off" placeholder="https://…/v1/chat/completions"></label>
+<label>模型 ID（可修改）<input id="sheetModel" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<label>API Key<input type="password" id="sheetKey" autocomplete="off" placeholder="仅本次使用"></label>
+<p>手机直接请求所选服务商。服务商可能保存请求或计费。请核实网址和用量。</p>
+<label><input type="checkbox" id="sheetConsent"> 已逐张核实裁片为虚拟或脱敏数据，同意本次发送</label>
+<button id="sheetSend" class="primary" disabled>确认发送并识别</button>
+<p id="sheetNotice" role="status"></p></section>
+<div id="sheetDraft"></div>
+</div>
 <div id="msg" role="status"></div></section>
 <div id="status"></div><div id="rows"></div>
 <style>
@@ -62,7 +91,7 @@ article button{width:auto;padding:4px 10px;float:right}summary{color:#006859;pad
 <script src="labdata/medlist.js"></script>
 <script src="labdata/medicines.js"></script>
 <script>Medicines.mount(document.getElementById("medicines"))</script>
-<script src="rules.js"></script><script src="layout.js"></script><script src="reader.js"></script><script src="review.js"></script>
+<script src="rules.js"></script><script src="layout.js"></script><script src="reader.js"></script><script src="review.js"></script><script src="sheet.js"></script>
 <script>
 document.getElementById('browse').ontoggle=function(){
  const pane=document.getElementById('catalog')

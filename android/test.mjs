@@ -63,3 +63,95 @@ assert.equal(sent.length,1)
 run('finishReview()')
 assert.equal(nodes.secret.value,'')
 console.log('PASS local retry, consent rejection, one-shot crop, no auto overwrite, clear key')
+
+// Exercise the Android whole-sheet bridge independently of the single-cell retry path.
+const calls=[],seen=[]
+Object.assign(context,{setTimeout,clearTimeout})
+const boxContext={drawImage(){},strokeRect(){},fillRect(){this.masked=true}}
+const domNode=()=>({...element(),scrollIntoView(){},setPointerCapture(){},
+  getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),
+  getContext:()=>boxContext,toDataURL:()=> 'data:image/jpeg;base64,/9j/'+(boxContext.masked?'MASKED':'TEST')})
+context.document.createElement=domNode
+context.document.querySelectorAll=()=>[]
+for(const id of ['preview','sheet','sheetDraft','sheetCrops','status','rows','ok','total','save','msg','number','controls','numberLine','labExtras'])nodes[id]=domNode()
+context.Device.readSheet=(...args)=>calls.push(args)
+context.Device.scan=(data,id)=>{seen.push(data);queueMicrotask(()=>context.receive(id,[['本机',0,0,0]]))}
+vm.runInContext(fs.readFileSync(assets+'sheet.js','utf8'),context)
+const openMode=key=>{
+  nodes.mode.value=key
+  run('photo={width:1536,height:1078};change()')
+  nodes.openSheet.onclick()
+}
+const approve=()=>{
+  nodes.sheetKey.value='fake-key'
+  nodes.sheetConsent.checked=true
+  nodes.sheetConsent.onchange()
+}
+const send=()=>{approve();nodes.sheetSend.onclick()}
+const replyForm=data=>context.sheetReply(calls.at(-1)[5],JSON.stringify(data))
+const choose=i=>nodes.sheetDraft.children[i].children.find(x=>x.className==='primary').onclick()
+const row=(no,value='5.6')=>({no,name:'血钾',value,unit:'mmol/L',range:'3.5-5.3',flag:''})
+const doc={reports:[{total:'2',rows:[row('2'),row('1','4.0')]}]}
+assert.deepEqual(Object.keys(prompts.sheets),['follow','demo','lab','pair'])
+openMode('cbc')
+nodes.sheetSend.onclick()
+assert.equal(calls.length,0)
+context.confirm=()=>false;send()
+assert.equal(calls.length,0)
+assert.equal(nodes.sheetConsent.checked,false)
+context.confirm=()=>true
+nodes.sheetService.value='3';nodes.sheetService.onchange()
+nodes.sheetUrl.value='http://example.invalid/v1/chat/completions'
+nodes.sheetModel.value='my-vision'
+send();assert.equal(calls.length,0)
+nodes.sheetUrl.value='https://example.invalid/v1/chat/completions'
+approve()
+const canvas=nodes.sheetCrops.children[1]
+canvas.onpointerdown({isPrimary:true,clientX:1,clientY:1})
+canvas.onpointerup({clientX:40,clientY:40})
+nodes.sheetSend.onclick();assert.equal(calls.length,0)
+send()
+assert.equal(calls.length,1)
+assert.equal(calls[0][3],'lab')
+assert.deepEqual(JSON.parse(calls[0][4]),['data:image/jpeg;base64,/9j/MASKED'])
+assert.equal(nodes.sheetKey.value,'')
+replyForm(doc)
+assert.equal(run('rows.length'),0)
+await choose(0)
+assert.equal(run('rows[0].no'),'1')
+assert.equal(run('judgeRow(rows[1]).abnormal'),true)
+assert.equal(nodes.save.disabled,true)
+nodes.openSheet.onclick();send();replyForm({reports:[]})
+assert.equal(run('rows[1].value'),'5.6')
+send();nodes.closeSheet.onclick();replyForm(doc)
+assert.equal(nodes.sheetDraft.children.length,0)
+openMode('upper')
+nodes.bothSheets.checked=true;nodes.bothSheets.onchange()
+send()
+assert.equal(calls.at(-1)[3],'pair')
+assert.equal(JSON.parse(calls.at(-1)[4]).length,2)
+replyForm({reports:[{rows:Array.from({length:42},()=>row(''))},{total:'6',rows:Array.from({length:6},(_,i)=>row(String(i+1)))}]})
+await choose(0)
+assert.equal(run('rows[41].no'),'42')
+nodes.returnSheet.onclick()
+await choose(1)
+assert.equal(run('mode'),'lower')
+assert.equal(run('rows.length'),6)
+openMode('follow')
+send()
+assert.equal(calls.at(-1)[3],'follow')
+assert.equal(JSON.parse(calls.at(-1)[4]).length,1)
+replyForm({姓名:'忽略此项',日期:'2026.1.2','干体重（kg）':'61.50'})
+await choose(0)
+assert.equal(seen.length,4)
+assert.equal(run('rows[0].value'),'本机')
+assert.equal(run('rows[10].value'),'61.50')
+openMode('follow')
+nodes.demoHead.checked=true;nodes.demoHead.onchange();send()
+assert.equal(calls.at(-1)[3],'demo')
+assert.equal(JSON.parse(calls.at(-1)[4]).length,2)
+replyForm({姓名:'示例',日期:'2026.1.2'})
+await choose(0)
+assert.equal(run('rows[0].value'),'示例')
+assert.equal(seen.length,4)
+console.log('PASS Android cloud sheets, masking, consent, stale replies, separate 42+6 results, local and virtual headers')

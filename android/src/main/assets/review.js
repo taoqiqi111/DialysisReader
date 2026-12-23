@@ -36,7 +36,7 @@ function finishReview(){
   $('field').disabled=$('local').disabled=$('send').disabled=false
 }
 $('closeReview').onclick=finishReview
-function dragBox(c,done){
+function dragBox(c,done,onEdit=invalidate){
   let start
   function pos(e){
     const r=c.getBoundingClientRect()
@@ -58,7 +58,7 @@ function dragBox(c,done){
     const [x,y]=pos(e),[a,b]=start;start=null
     const w=Math.abs(x-a),h=Math.abs(y-b)
     if(w<3||h<3)return
-    invalidate();done(Math.min(x,a),Math.min(y,b),w,h)
+    onEdit();done(Math.min(x,a),Math.min(y,b),w,h)
   }
 }
 dragBox(area,(x,y,w,h)=>{

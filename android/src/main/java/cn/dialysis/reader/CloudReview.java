@@ -33,9 +33,42 @@ final class CloudReview {
         JSONObject body=new JSONObject().put("model",model).put("messages",new JSONArray()
             .put(new JSONObject().put("role","system").put("content",prompts.getString("system")))
             .put(new JSONObject().put("role","user").put("content",parts)));
+        String content=post(target,key,body).getJSONObject("message").getString("content").trim();
+        JSONObject reply=new JSONObject(content);
+        Object value=reply.opt("value");
+        if(!Boolean.FALSE.equals(reply.opt("uncertain"))||!(value instanceof String)||
+            ((String)value).length()>100)return "";
+        return ((String)value).trim();
+    }
+
+    static String sheet(Context ctx,String endpoint,String model,String key,String type,String images) throws Exception {
+        URI target=new URI(endpoint);
+        if(!"https".equalsIgnoreCase(target.getScheme())||target.getHost()==null||
+            target.getRawUserInfo()!=null||target.getRawQuery()!=null||target.getFragment()!=null||
+            !target.getPath().endsWith("/chat/completions")||!model.matches("[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,119}")||
+            !key.matches("[!-~]{1,512}")||images.length()>8000000)throw new IOException();
+        JSONObject prompts=new JSONObject(read(ctx.getAssets().open("prompts.json")));
+        String instruction=prompts.getJSONObject("sheets").getString(type);
+        JSONArray crops=new JSONArray(images);
+        if(crops.length()!=(("pair".equals(type)||"demo".equals(type))?2:1))throw new IOException();
+        JSONArray parts=new JSONArray().put(new JSONObject().put("type","text").put("text",instruction));
+        for(int i=0;i<crops.length();i++){
+            String image=crops.getString(i);
+            if(!image.startsWith("data:image/jpeg;base64,/9j/")||image.length()>6000000)throw new IOException();
+            parts.put(new JSONObject().put("type","image_url")
+                .put("image_url",new JSONObject().put("url",image)));
+        }
+        JSONObject body=new JSONObject().put("model",model).put("stream",false)
+            .put("messages",new JSONArray().put(new JSONObject().put("role","user").put("content",parts)));
+        JSONObject choice=post(target,key,body);
+        if(!"stop".equals(choice.optString("finish_reason","stop")))throw new IOException();
+        return choice.getJSONObject("message").getString("content");
+    }
+
+    private static JSONObject post(URI target,String key,JSONObject body) throws Exception {
         HttpsURLConnection c=(HttpsURLConnection)target.toURL().openConnection();
         try {
-            c.setConnectTimeout(15000);c.setReadTimeout(65000);c.setUseCaches(false);
+            c.setConnectTimeout(15000);c.setReadTimeout(90000);c.setUseCaches(false);
             c.setInstanceFollowRedirects(false);c.setRequestMethod("POST");c.setDoOutput(true);
             c.setRequestProperty("Content-Type","application/json");
             if(!key.isEmpty())c.setRequestProperty("Authorization","Bearer "+key);
@@ -43,13 +76,7 @@ final class CloudReview {
             c.setFixedLengthStreamingMode(data.length);
             try(OutputStream out=c.getOutputStream()){out.write(data);}
             if(c.getResponseCode()!=200)throw new IOException();
-            String content=new JSONObject(read(c.getInputStream())).getJSONArray("choices")
-                .getJSONObject(0).getJSONObject("message").getString("content").trim();
-            JSONObject reply=new JSONObject(content);
-            Object value=reply.opt("value");
-            if(!Boolean.FALSE.equals(reply.opt("uncertain"))||!(value instanceof String)||
-                ((String)value).length()>100)return "";
-            return ((String)value).trim();
+            return new JSONObject(read(c.getInputStream())).getJSONArray("choices").getJSONObject(0);
         } finally {c.disconnect();}
     }
 }

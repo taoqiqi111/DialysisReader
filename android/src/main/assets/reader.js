@@ -5,6 +5,7 @@ const isFollow=()=>!!preset.header
 for(const [key,p] of Object.entries(layouts))$('mode').add(new Option(p.title,key))
 function allow(){return !rows.length||confirm('继续将清空当前结果，是否已保存？')}
 function change(){
+  if(typeof closeFormReader==='function')closeFormReader()
   mode=$('mode').value
   preset=JSON.parse(JSON.stringify(layouts[mode]))
   $('number').checked=!!preset.numbered
@@ -51,7 +52,7 @@ function bands(){
 }
 function boxes(){return isFollow()?followBoxes(preset.box,preset.header):bands().flat()}
 function draw(){
- const c=$('preview');c.style.display=photo?'block':'none';$('scan').disabled=!photo||busy
+ const c=$('preview');c.style.display=photo?'block':'none';$('openSheet').disabled=$('scan').disabled=!photo||busy
  if(!photo)return
  c.width=photo.width;c.height=photo.height
  const ctx=c.getContext('2d');ctx.drawImage(photo,0,0);ctx.lineWidth=Math.max(2,c.width/480)
