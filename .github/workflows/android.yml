@@ -28,7 +28,23 @@ jobs:
           node online/vision-test.mjs
       - name: Prepare RapidOCR PP-OCRv4 model and license
         run: python3 android/prepare.py
+      - name: Prepare persistent signing keystore (if configured)
+        if: github.ref == 'refs/heads/main'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/dialysis.p12"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/dialysis.p12" >> "$GITHUB_ENV"
+            echo "Using persistent repository signing keystore."
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret not set; falling back to ephemeral debug keystore."
+          fi
       - name: Build Android Debug APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle -p android assembleDebug --no-daemon
       - name: Verify APK contents, native libs, models, and medicines
         run: |
