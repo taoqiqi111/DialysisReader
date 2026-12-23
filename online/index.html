@@ -4,16 +4,52 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<title>透析随访 · 药品手册</title>
+<title>透析随访 · 云端识别</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header><div class="inner">
 <div class="brand"><svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#007e79"/><path d="M16 5C12 10 8 14 8 19a8 8 0 0 0 16 0c0-5-4-9-8-14Z" fill="#fff"/><path d="M9 19h4l2-4 2 7 2-3h4" fill="none" stroke="#007e79" stroke-width="1.7" stroke-linejoin="round"/></svg>透析随访</div>
-<nav><button id="drugs" aria-pressed="true">药品手册</button><button id="labs" aria-pressed="false">化验核对</button></nav>
+<nav><button id="scan" aria-pressed="true">拍照识别</button><button id="drugs" aria-pressed="false">药品手册</button><button id="labs" aria-pressed="false">化验核对</button></nav>
 </div></header>
 <main>
-<section id="book">
+<section id="scanner">
+<h1>拍照识别</h1>
+<div class="scan-card">
+<label for="kind">单据类型</label>
+<select id="kind"><option value="lab">化验单 · 单栏或双栏</option><option value="follow">透析随访单 · 首列前七行</option><option value="stack">长图 · 上下两张化验单</option></select>
+<div class="pickers">
+<button class="primary" id="shoot"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none"><path d="M3 6h4l2-3h6l2 3h4q1 0 1 2v11q0 2-2 2H4q-2 0-2-2V8q0-2 1-2Z"/><circle cx="12" cy="13" r="4"/></svg>拍照</button>
+<button id="choose"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none"><rect x="2" y="3" width="20" height="18" rx="4"/><circle cx="8" cy="9" r="2"/><path d="m3 18 5-5 4 3 4-5 6 6"/></svg>从相册选择</button></div>
+<input id="camera" type="file" accept="image/*" capture="environment" hidden>
+<input id="album" type="file" accept="image/*" hidden>
+<p class="help" id="tip"></p>
+<div id="editor" hidden>
+<div class="tools"><button class="link" id="rotate">旋转 90°</button><button class="link" id="preset">恢复选框</button><button class="link" id="discard">移除照片</button></div>
+<div id="modes" class="tools"></div>
+<p class="help">选中要修改的框，再从一个角拖到对角。选择「遮挡」后拖动涂黑隐私区域。换版式或旋转会重置选区。</p>
+<canvas id="picture" aria-label="原图选区"></canvas>
+<div class="tools"><button class="link" id="undo">撤销遮挡</button><span id="maskCount"></span></div>
+<h2>实际发送预览</h2>
+<p class="help">仅发送下列裁片。请检查边缘、序号和单位，遮挡真实姓名、编号等个人信息。</p>
+<div id="previews"></div>
+</div>
+</div>
+<div class="scan-card">
+<h2>云端视觉模型</h2>
+<label for="provider">服务商</label><select id="provider"></select>
+<label for="model">模型</label><select id="model"></select>
+<input id="custom" hidden placeholder="输入该服务支持的视觉模型 ID" aria-label="自定义模型 ID" maxlength="120" autocomplete="off">
+<label for="apiKey">API Key</label><input id="apiKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="所选服务商的密钥，仅本次使用" maxlength="512">
+<p class="help" id="destination"></p>
+<label class="consent"><input type="checkbox" id="confirmScan" disabled>我已逐张核对裁片，确认仅有虚拟或已脱敏内容，同意本次发送。</label>
+<button class="primary" id="recognize" disabled>确认并识别</button>
+<button id="cancelScan" hidden>停止等待</button>
+</div>
+<p id="progress" role="status" tabindex="-1"></p>
+<div id="draft"></div>
+</section>
+<section id="book" hidden>
 <h1>药品手册</h1>
 <div class="tools"><label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="q" placeholder="搜索药名、别名或指标" aria-label="搜索药品" autocomplete="off"></label>
 <select id="category" aria-label="药品分类"><option value="">全部分类</option></select></div>
@@ -24,11 +60,11 @@
 </section>
 <section id="check" hidden>
 <h1>化验核对</h1>
-<p class="help">输入原单数值、单位和参考区间，或导入 DialysisReader 导出的化验单 JSON。数据仅在当前页面处理。</p>
+<p class="help">输入原单数值、单位和参考区间，或导入 DialysisReader 导出的化验单 JSON。导入数据在当前页面处理。</p>
 <div class="tools"><button class="primary" id="add">＋ 添加项目</button><button id="upload">导入 JSON</button><input type="file" id="file" accept=".json,application/json" hidden><button class="link" id="sample">虚拟示例</button></div>
 <p id="error" role="alert"></p>
 <div class="line"><h2 id="stats" role="status"></h2><button class="link" id="clear">清空</button></div>
-<div id="rows"></div>
+<p id="numbers" class="review"></p><div id="rows"></div>
 </section>
 <footer>仅供核对已有用药，不能根据异常值自行调整处方。<br>药品资料版本 2026-12-23</footer>
 </main>
