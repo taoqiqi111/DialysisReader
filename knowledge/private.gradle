@@ -25,7 +25,7 @@ def pdfAssets = layout.buildDirectory.dir('generated/pdf')
 def pdfRoot = file(project.name == 'app' && file('../../knowledge/pdf_build.py').exists() ? '../../knowledge' : '../knowledge')
 android.sourceSets.main.assets.srcDir pdfAssets
 def pdfTask = tasks.register('bundlePdfReader', Exec) {
-    inputs.files(new File(pdfRoot,'pdf_build.py'),new File(pdfRoot,'pdf_worker.js'))
+    inputs.files(new File(pdfRoot,'pdf_build.py'),new File(pdfRoot,'pdf_worker.js'),new File(pdfRoot,'smart_layout.js'))
     outputs.dir(pdfAssets)
     commandLine(System.getenv('PYTHON') ?: 'python3', new File(pdfRoot,'pdf_build.py'), pdfAssets.get().asFile)
 }

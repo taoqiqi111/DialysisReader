@@ -11,7 +11,18 @@ with sync_playwright() as tool, tempfile.TemporaryDirectory() as td:
   p=doc.new_page(width=842 if i==1 else 595,height=595 if i==1 else 842)
   for x in [12,p.rect.width/2+6]:
    p.insert_text((x,245),'Column text with right edge marker')
-  p.draw_rect(fitz.Rect(5,5,p.rect.width-5,p.rect.height-5),color=(1,0,0))
+  if not i:
+   p.insert_text((40,196),'Abstract  Evidence and recommendations for mobile reading.',fontsize=12)
+   for j in range(8):
+    for x,label in [(44,'Left'),(318,'Right')]:
+     p.insert_text((x,288+j*17),label+' column. This is a sample of text for testing.',fontsize=10)
+   p.draw_rect(fitz.Rect(44,430,552,510),fill=(.45,.76,.83))
+   p.insert_text((210,470),'Full width figure',fontsize=12)
+   for j in range(6):
+    for x,label in [(44,'After left'),(318,'After right')]:
+     p.insert_text((x,535+j*17),label+' second text block in reading order',fontsize=10)
+  else:
+   p.draw_rect(fitz.Rect(5,5,p.rect.width-5,p.rect.height-5),color=(1,0,0))
   p.insert_text((40,80),str(i+1)+'. Dialysis Guide',fontsize=24)
   p.insert_text((40,125),'Hemoglobin Hb report 123',fontsize=14)
   p.insert_text((40,166),'血红蛋白与铁代谢',fontname='china-s',fontsize=14)
@@ -41,6 +52,32 @@ with sync_playwright() as tool, tempfile.TemporaryDirectory() as td:
   click('#tabLibrary' if html=='reader' else '#pdfLibrary')
   page.locator('#pick[accept="application/pdf"]').set_input_files(Path(td)/'test.pdf')
   try:
+   smart=page.locator('.smart[data-n="0"]')
+   smart.locator('.region').first.wait_for()
+   kinds=smart.locator('.region').evaluate_all('nodes=>nodes.map(a=>a.className.split(" ")[1])')
+   print(kinds)
+   assert '血红蛋白与铁代谢' in smart.text_content()
+   assert 'heading' in kinds and 'abstract' in kinds
+   assert [k for k in kinds if k in ['left','right','image']]==['left','right','image','left','right']
+   assert 'Left column' in smart.locator('.left').first.text_content()
+   assert 'Right column' in smart.locator('.right').first.text_content()
+   assert smart.evaluate('a=>a.scrollWidth<=a.clientWidth')
+   click('#night')
+   assert smart.locator('.left canvas').first.evaluate("c=>getComputedStyle(c).filter.includes('invert')")
+   click('#night')
+   click('#rfPlus');click('#rfMinus')
+   smart.locator('.right').first.evaluate('''div=>{
+    const sel=div.getRootNode().getSelection(),range=document.createRange()
+    const spans=div.querySelectorAll('.layer span')
+    range.setStart(spans[0].firstChild,0);range.setEnd(spans[4].firstChild,1)
+    sel.removeAllRanges();sel.addRange(range);div.getRootNode().querySelector('#clip').click()
+   }''')
+   btn('保存到知识库')
+   page.locator('.mark').first.wait_for()
+   assert page.locator('.mark').first.evaluate('m=>parseFloat(m.style.left)>50')
+   click('#fit')
+   smart.locator('.right').first.wait_for()
+   click('#fit')
    page.locator('.page canvas').first.wait_for()
    frame=page.locator('#screen #viewport')
    def widths():
@@ -89,7 +126,7 @@ with sync_playwright() as tool, tempfile.TemporaryDirectory() as td:
    btn('保存到知识库')
    page.locator('#screen #sheet').wait_for(state='hidden');page.reload();click('#tabLibrary' if html=='reader' else '#pdfLibrary');btn('知识摘录')
    page.locator('#screen #list .card').nth(2).wait_for()
-   assert page.locator('#screen #list .card').count()==3
+   assert page.locator('#screen #list .card').count()==4
    btn('定位原文');page.locator('.mark').first.wait_for()
    click('#back');page.locator('#pick[accept="application/pdf"]').set_input_files(Path(td)/'plain.pdf')
    page.locator('#screen #message').filter(has_text='已按标题分段').wait_for();click('#toc');print('plain',page.locator('#sheet').last.inner_text()[:160])
@@ -99,6 +136,7 @@ with sync_playwright() as tool, tempfile.TemporaryDirectory() as td:
    page.locator('#pick[accept="application/pdf"]').set_input_files(Path(td)/'scan.pdf')
    page.wait_for_function("() => [...document.body.children].find(a=>a.shadowRoot).shadowRoot.querySelector('#message').textContent.includes('未发现')",timeout=20000)
    assert not page.locator('.layer span').count()
+   assert page.locator('.smart canvas').count()
    click('#toc');btn('＋ 手动设置章节起点')
    page.locator('#screen #sheet input').first.fill('扫描件节选')
    btn('保存标题')

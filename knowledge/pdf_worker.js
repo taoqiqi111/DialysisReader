@@ -56,7 +56,11 @@ function chars(p){
       if(!api.FPDFText_GetCharBox(page,i,s,s+8,s+16,s+24))continue
       const [l,r,b,t]=mem.HEAPF64.slice(s>>3,(s>>3)+4)
       const [x1,y1]=xy(p,l,t),[x2,y2]=xy(p,r,b)
-      result.push([String.fromCodePoint(cp),Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1),api.FPDFText_GetFontSize(page,i)])
+      const font=api.FPDFText_GetFontSize(page,i)
+      const height=Math.abs(y2-y1)
+      const missing=height<.0001 && cp>=0x3000 && cp<=0x9fff && font>0
+      const dy=missing?font/api.FPDF_GetPageHeight(p):height
+      result.push([String.fromCodePoint(cp),Math.min(x1,x2),Math.min(y1,y2)-(missing?dy*.85:0),Math.abs(x2-x1),dy,font,missing])
     }
     return result
   }finally{api.FPDFText_ClosePage(page)}
@@ -81,7 +85,7 @@ function headings(p,n){
   }
   flush();return result.slice(0,40)
 }
-async function run({op,bytes,n,width,password,scan}){
+async function run({op,bytes,n,width,password,scan,hybrid,cached}){
   if(op==='open'){
     api=await init({wasmBinary:Uint8Array.from(atob(binary),c=>c.charCodeAt(0))})
     mem=api.pdfium;api.FPDF_InitLibrary()
@@ -109,7 +113,12 @@ async function run({op,bytes,n,width,password,scan}){
       const start=api.FPDFBitmap_GetBuffer(bitmap)
       pixels=mem.HEAPU8.slice(start,start+w*h*4).buffer
     }finally{api.FPDFBitmap_Destroy(bitmap)}
-    return {pixels,w,h,letters:chars(p)}
+    const result={pixels,w,h,letters:chars(p)}
+    if(hybrid){
+      result.plan=cached?.w===w&&cached.h===h&&cached.length===result.letters.length
+        ?cached.plan:planReading(result)
+    }
+    return result
   })
 }
 self.onmessage=async({data})=>{

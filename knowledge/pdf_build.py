@@ -25,6 +25,7 @@ with tarfile.open(fileobj=io.BytesIO(raw)) as archive:
     js = js.split("export { DEFAULT_PDFIUM_WASM_URL, init };")[0]
     wasm = base64.b64encode(get("dist/pdfium.wasm")).decode()
     worker = pathlib.Path(__file__).with_name("pdf_worker.js").read_text(encoding="utf8")
+    worker = pathlib.Path(__file__).with_name("smart_layout.js").read_text(encoding="utf8")+"\n"+worker
     bundle = js+"\nconst binary='"+wasm+"';\n"+worker
     (dest/"pdf-engine.js").write_text("window.createPdfWorker=()=>{const u=URL.createObjectURL(new Blob(["+json.dumps(bundle)+"],{type:'text/javascript'}));try{return new Worker(u)}finally{URL.revokeObjectURL(u)}}", encoding="utf8")
     (dest/"pdf-notices.txt").write_bytes(get("LICENSE")+b"\n"+get("LICENSE.pdfium"))

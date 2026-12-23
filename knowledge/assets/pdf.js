@@ -64,6 +64,15 @@
   .reflow-note{font-size:12px;color:var(--dim);padding:6px 10px;background:var(--surface-2);border-radius:10px;margin-bottom:10px}
   .dark .reflow-page canvas{filter:invert(.90) hue-rotate(180deg)}
   #screen.full #reflowBar{display:none}
+  .smart{position:relative;overflow-wrap:anywhere}
+  .smart .region{position:relative;margin:0 0 .65em}
+  .smart .region canvas{width:100%;height:auto;display:block}
+  .smart .region.heading{text-align:center;line-height:1.45;font-size:1.24em;margin:.45em 0}
+  .smart .region.abstract{padding:12px;background:var(--accent-soft);border-radius:12px;text-align:left}
+  .smart .region.left,.smart .region.right,.smart .region.image{overflow:hidden}
+  #reflowBar{flex-wrap:wrap;gap:5px}
+  #reflowBar button{padding-inline:9px}
+  #screen.dark .smart canvas{filter:invert(.9) hue-rotate(180deg)}
   </style>
   <div id="screen" hidden>
   <header><button id="back">‹ 返回</button><strong id="name">医学文库</strong><button id="fit" hidden>适宽</button><button id="night">夜读</button></header>
@@ -78,7 +87,7 @@
   </nav>
   </div>
   <div id="reader" hidden>
-  <div id="reflowBar" hidden><button id="rfMinus">A-</button><span id="reflowSize">17px</span><button id="rfPlus">A+</button><button id="rfExit" class="primary">原版排版</button></div>
+  <div id="reflowBar" hidden><b id="readKind"></b><button id="rfMinus">A-</button><span id="reflowSize">17px</span><button id="rfPlus">A+</button><button id="rfExit" class="primary">原版排版</button></div>
   <div id="viewport"></div>
   <footer><button id="toc">目录</button><button id="prev">‹</button><button id="num"></button><button id="next">›</button><button id="clip" class="primary">摘录</button><button id="more">更多</button></footer>
   </div>
@@ -97,7 +106,7 @@
     const r=el(sheet,'div','','row');el(r,'strong',title);button(r,'关闭',closeSheet)
   }
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
-  let db,worker,book,books=[],serial=0,generation=0,paintId=0,page=0,zoom=1,continuous=true,reflow=false,fontSize=17,mode='',target,saveTimer,opened=false
+  let db,worker,book,books=[],serial=0,generation=0,paintId=0,page=0,zoom=1,continuous=true,smart=true,reflow=true,fontSize=17,mode='',target,saveTimer,opened=false
   try{const saved=Number(localStorage.getItem('dialysis.pdf.fontSize'));if(saved>=13&&saved<=28)fontSize=saved}catch{}
   const pending=new Map()
   function store(names,write,fn){
@@ -219,6 +228,7 @@
       }
       if(epoch!==generation)return
       book=b;b.time=Date.now();zoom=1;target=item
+      smart=!item;reflow=smart
       $('shelf').hidden=true;$('reader').hidden=false;$('name').textContent=b.name
       say('');await layout(item||b)
       if((!b.outline.length || b.until) && !b.scanned && epoch===generation)scan(epoch,b)
@@ -253,7 +263,7 @@
   function fitPage(){
     const pos=pinch?.pos||position()
     resetScale()
-    reflow=false
+    reflow=smart=false
     return jump(pos)
   }
   $('fit').onclick=safely(fitPage)
@@ -266,12 +276,19 @@
     }
     const a=view.children[lo]
     if(!a)return {n:page,y:0}
+    if(smart){
+      const region=Array.from(a.querySelectorAll('.region')).find(t=>t.getBoundingClientRect().bottom>top)
+      if(region){
+        const r=region.getBoundingClientRect(),[x,y,w,h]=region.sourceBox
+        return {n:+a.dataset.n,y:y+h*clamp((top-r.top)/r.height,0,1),column:x+w/2}
+      }
+    }
     const r=a.getBoundingClientRect()
     return {n:+a.dataset.n,y:clamp((top-r.top)/r.height,0,.999)}
   }
   async function remember(){
     if(!book||!view.children.length)return
-    Object.assign(book,position());await save(book)
+    book.column=null;Object.assign(book,position());await save(book)
   }
   function bar(){
     $('num').textContent=(page+1)+' / '+book.count
@@ -344,15 +361,93 @@
     flushBuf()
     return blocks
   }
+  function paintPixels(c,data){
+    const ctx=c.getContext('2d')
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(data.pixels),data.w,data.h),0,0)
+    ctx.textBaseline='top'
+    for(const [ch,x,y,w,h,,missing] of data.letters){
+      if(!missing||!ch.trim())continue
+      ctx.font=Math.max(1,h*data.h)+'px serif'
+      ctx.fillText(ch,x*data.w,y*data.h,Math.max(1,w*data.w))
+    }
+  }
+  function smartPage(a,n,data){
+    const source=document.createElement('canvas')
+    source.width=data.w;source.height=data.h
+    paintPixels(source,data)
+    el(a,'span','第 '+(n+1)+' 页 · 智能阅读','reflow-tag')
+    for(const block of data.plan){
+      const [x,y,w,h]=block.box
+      const group=el(a,block.lines?(block.type==='heading'?'h3':'p'):'div','','region '+block.type)
+      group.sourceBox=block.box
+      if(block.lines){
+        let previous=''
+        for(const ids of block.lines){
+          for(const i of ids){
+            const [ch,cx,cy,cw,cht]=data.letters[i]
+            if(i===ids[0]&&/[a-zA-Z0-9]$/.test(previous)&&/^[a-zA-Z0-9]/.test(ch))group.append(' ')
+            const span=el(group,'span',ch)
+            span.pdfRect=[n,cx,cy,cw,cht]
+            previous=ch
+          }
+        }
+      }else{
+        const canvas=el(group,'canvas')
+        canvas.width=Math.max(1,Math.round(data.w*w));canvas.height=Math.max(1,Math.round(data.h*h))
+        canvas.getContext('2d').drawImage(source,x*data.w,y*data.h,w*data.w,h*data.h,0,0,canvas.width,canvas.height)
+        const overlay=el(group,'div','','layer')
+        const regionHeight=group.clientHeight
+        for(const [ch,cx,cy,cw,cht,,missing] of data.letters){
+          if(ch==='\n'||cx+cw/2<x||cx+cw/2>=x+w||cy+cht/2<y||cy+cht/2>=y+h)continue
+          const span=el(overlay,'span',ch)
+          span.pdfRect=[n,cx,cy,cw,cht]
+          span.style.cssText='left:'+(cx-x)/w*100+'%;top:'+(cy-y)/h*100+'%;width:'+cw/w*100+'%;height:'+cht/h*100+'%;font-size:'+Math.max(3,cht/h*regionHeight)+'px'
+        }
+        if(block.type==='image'){
+          group.ondblclick=()=>{target=null;setReading('original',{n,y})}
+        }
+      }
+    }
+    source.width=source.height=0
+  }
+  function smartOffset(a,pos){
+    const items=Array.from(a.querySelectorAll('.region'))
+    const item=items.find(b=>{
+      const [x,y,w,h]=b.sourceBox
+      return pos.y>=y&&pos.y<y+h&&(pos.column==null||pos.column>=x&&pos.column<x+w)
+    })||items.find(b=>b.sourceBox[1]>=pos.y)
+    if(!item||!pos.y)return pos.y||0
+    const [,y,,h]=item.sourceBox
+    return (item.offsetTop+item.offsetHeight*clamp((pos.y-y)/h,0,1))/a.clientHeight
+  }
+  function setReading(kind,pos=position()){
+    clearPinch();zoom=1;target=null
+    smart=kind==='smart';reflow=smart||kind==='text'
+    return jump(pos)
+  }
   async function render(a,id){
     if(a.paint)return a.paint
     a.paint=(async()=>{
       const n=+a.dataset.n
-      const reqW=reflow?640:Math.ceil(a.clientWidth*Math.min(3,devicePixelRatio||2))
-      const data=await call('page',{n,width:reqW})
+      const reqW=smart?Math.min(2400,Math.max(1200,Math.round(a.clientWidth*4))):reflow?640:Math.ceil(a.clientWidth*Math.min(3,devicePixelRatio||2))
+      const cached=smart?book.smartV1?.[n]:undefined
+      const data=await call('page',{n,width:reqW,hybrid:smart,cached})
       if(id!==paintId||!a.isConnected)return
       if(reflow){
+        const oldHeight=a.clientHeight,above=a.getBoundingClientRect().bottom<=view.getBoundingClientRect().top
         a.style.height='auto'
+        if(smart){
+          // Cache geometry and glyph indices only. The PDF remains authoritative.
+          if(!book.smartV1)book.smartV1={}
+          if(!cached||cached.w!==data.w){
+            const plans=book.smartV1
+            if(Object.keys(plans).length>=64)delete plans[Object.keys(plans)[0]]
+            plans[n]={w:data.w,h:data.h,length:data.letters.length,plan:data.plan}
+          }
+          smartPage(a,n,data)
+          if(above)view.scrollTop+=a.clientHeight-oldHeight
+          return
+        }
         a.style.fontSize=fontSize+'px'
         el(a,'span','第 '+(n+1)+' 页 · 重排阅读','reflow-tag')
         const blocks=buildReflowBlocks(data.letters||[])
@@ -362,7 +457,7 @@
           el(a,'div','本页无内嵌文字层，已自动显示原版页面','reflow-note')
           const c=el(a,'canvas');c.width=data.w;c.height=data.h
           c.style.cssText='width:100%;height:auto;display:block;border-radius:8px'
-          c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data.pixels),data.w,data.h),0,0)
+          paintPixels(c,data)
         }
         return
       }
@@ -371,7 +466,7 @@
       if(!ratioCSS)a.style.height=a.clientWidth*data.h/data.w+'px'
       if(above)view.scrollTop+=a.clientHeight-before
       const c=el(a,'canvas');c.width=data.w;c.height=data.h
-      c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data.pixels),data.w,data.h),0,0)
+      paintPixels(c,data)
       if(data.letters&&data.letters.length){
         let lx=1,rx=0
         for(const [ch,x,y,w] of data.letters){
@@ -394,11 +489,12 @@
         if(rx>lx+data.w*0.25)a.dataset.bounds=(lx/data.w).toFixed(4)+','+(rx/data.w).toFixed(4)
       }
       const layer=el(a,'div','','layer')
+      const layerHeight=a.clientHeight,layerWidth=a.clientWidth
       for(const [ch,x,y,w,h] of data.letters){
         if(ch==='\n'){layer.append(document.createElement('br'));continue}
         if(x<0||x>1||y<0||y>1)continue
         const span=el(layer,'span',ch)
-        span.style.cssText='left:'+x*100+'%;top:'+y*100+'%;font-size:'+Math.max(2,h*a.clientHeight)+'px;width:'+Math.max(1,w*a.clientWidth)+'px;height:'+Math.max(2,h*a.clientHeight)+'px'
+        span.style.cssText='left:'+x*100+'%;top:'+y*100+'%;font-size:'+Math.max(2,h*layerHeight)+'px;width:'+Math.max(1,w*layerWidth)+'px;height:'+Math.max(2,h*layerHeight)+'px'
       }
       if(target&&n>=target.n&&n<=target.end){
         const boxes=target.rects?.filter(r=>r[0]===n)||[]
@@ -414,6 +510,9 @@
   async function layout(pos){
     const id=++paintId
     $('reflowBar').hidden=!reflow
+    $('readKind').textContent=smart?'智能阅读':'文字重排'
+    $('fit').textContent=!reflow&&zoom===1?'智能':'适宽'
+    $('fit').onclick=safely(()=>!reflow&&zoom===1?setReading('smart'):fitPage())
     $('reflowSize').textContent=fontSize+'px'
     view.style.padding=reflow?'10px 10px 24px':'8px 0'
     view.style.touchAction=reflow||continuous||zoom>1?'auto':'pan-y'
@@ -427,7 +526,7 @@
     const frag=document.createDocumentFragment()
     const a0=continuous?0:page,a1=continuous?book.count:page+1
     for(let i=a0;i<a1;i++){
-      const a=el(frag,'div','',reflow?'reflow-page':'page');a.dataset.n=i
+      const a=el(frag,'div','',smart?'reflow-page smart':reflow?'reflow-page':'page');a.dataset.n=i
       a.style.cssText=reflow?'min-height:140px;font-size:'+fontSize+'px':'width:'+pageWidth+';'+shape
     }
     view.append(frag)
@@ -435,13 +534,14 @@
     view.scrollTop=a.offsetTop
     await render(a,id)
     if(id!==paintId)return
-    view.scrollTop=a.offsetTop+a.clientHeight*(pos.y||0)
+    view.scrollTop=a.offsetTop+a.clientHeight*(smart?smartOffset(a,pos):pos.y||0)
     observer=new IntersectionObserver(entries=>{
       if(id!==paintId)return
       for(const e of entries){
         const node=e.target
         if(e.isIntersecting)render(node,id).catch(err=>{if(err.message)say(err.message)})
         else if(node.children.length&&Math.abs(+node.dataset.n-page)>1&&!((root.getSelection?.()||window.getSelection())?.containsNode(node,true))){
+          if(reflow)node.style.height=node.clientHeight+'px'
           node.replaceChildren();node.paint=null
         }
       }
@@ -456,8 +556,9 @@
   }
   $('rfMinus').onclick=()=>setFontSize(-2)
   $('rfPlus').onclick=()=>setFontSize(2)
-  $('rfExit').onclick=safely(()=>{reflow=false;view.style.transform='';return jump(position())})
+  $('rfExit').onclick=safely(()=>setReading('original'))
   function jump(pos){
+    if(target&&target===pos)smart=reflow=false
     closeSheet();mode='';view.classList.remove('draw');say('')
     return layout(pos)
   }
@@ -508,7 +609,7 @@
       group.open=page>=t.n&&page<=last
       const r=el(group,'div','','row')
       button(r,t.star?'取消收藏':'收藏',async()=>{t.star=!t.star;await save(book);toc()})
-      button(r,'阅读',()=>{target=part;return jump(t)})
+      button(r,'阅读',()=>{target=part;return jump(part)})
       button(r,part.category+'入库',()=>editNote(book,part,false),'primary')
       button(r,'校正',()=>editTitle(t))
       el(group,'small',range(part)+' · '+t.from)
@@ -531,7 +632,7 @@
       const notes=edit?b.notes.map(x=>x===item?saved:x):[...b.notes,saved]
       await save({...b,notes});b.notes=notes
       closeSheet();refreshLinks()
-      if(book){target=saved;await layout(saved)}else list(true)
+      if(book){target=saved;smart=reflow=false;await layout(saved)}else list(true)
       say('已保存到知识库')
     },'primary')
   }
@@ -545,6 +646,13 @@
     const selection=root.getSelection?.()||window.getSelection()
     if(!selection?.rangeCount||selection.isCollapsed||!view.contains(selection.anchorNode))return false
     const range=selection.getRangeAt(0),rects=[]
+    if(smart){
+      for(const span of view.querySelectorAll('.region span')){
+        if(span.pdfRect&&range.intersectsNode(span))rects.push(span.pdfRect)
+      }
+      if(!rects.length)return false
+      fragment(rects,selection.toString());return true
+    }
     for(const layer of view.querySelectorAll('.layer')){
       if(!range.intersectsNode(layer))continue
       const p=layer.parentNode,r=p.getBoundingClientRect()
@@ -567,7 +675,7 @@
     panel('摘录原文')
     el(sheet,'small','长按原文拖动选字，再点「摘录」。扫描页可框选，保持原图。')
     const r=el(sheet,'div','','row')
-    button(r,'框选区域',()=>{closeSheet();mode='rect';view.classList.add('draw');say('在页面上拖出矩形，再次点摘录可取消')},'primary')
+    button(r,'框选区域',async()=>{closeSheet();if(reflow)await setReading('original');mode='rect';view.classList.add('draw');say('在页面上拖出矩形，再次点摘录可取消')},'primary')
     button(r,'整页入库',()=>fragment([[page,0,0,1,1]]))
     button(r,'章节入库',toc)
     button(r,'取消框选',()=>{mode='';view.classList.remove('draw');closeSheet();say('')})
@@ -579,7 +687,7 @@
     return [Math.min(x,X)/r.width,Math.min(y,Y)/r.height,Math.abs(X-x)/r.width,Math.abs(Y-y)/r.height]
   }
   view.onpointerdown=e=>{
-    const a=e.target.closest('.page')
+    const a=e.target.closest('.page,.reflow-page')
     if(!a||!e.isPrimary)return
     const r=a.getBoundingClientRect()
     drag={a,x:e.clientX-r.left,y:e.clientY-r.top,clientX:e.clientX,clientY:e.clientY,time:Date.now()}
@@ -648,18 +756,18 @@
   $('more').onclick=()=>{
     panel('阅读设置')
     const row=el(sheet,'div','','row')
-    button(row,reflow?'原版排版':'文字重排（调字号）',()=>{
-      reflow=!reflow;view.style.transform='';zoom=1
-      return jump(position())
-    },'primary')
+    button(row,'智能阅读',()=>setReading('smart'),smart?'primary':'')
+    button(row,'原版排版',()=>setReading('original'),!reflow?'primary':'')
+    button(row,'文字重排（调字号）',()=>setReading('text'),reflow&&!smart?'primary':'')
+    if(smart)el(sheet,'small','双栏按左、右顺序显示。A− / A+ 调整可换行文字。图表双击可核对原页。')
     button(row,continuous?'左右翻页':'上下滚动',()=>{
       continuous=!continuous;view.style.touchAction=continuous?'auto':'pan-y'
       return jump(position())
     })
-    button(row,'切白边放大',()=>{reflow=false;closeSheet();return fitContentWidth()})
+    button(row,'切白边放大',async()=>{if(reflow)await setReading('original');closeSheet();return fitContentWidth()})
     button(row,'适应屏幕宽度',fitPage)
-    button(row,'缩小',()=>{view.style.transform='';zoom=Math.max(1,zoom-.25);return jump(position())})
-    button(row,'放大',()=>{view.style.transform='';zoom=Math.min(4,zoom+.35);return jump(position())})
+    button(row,'缩小',()=>{if(reflow){closeSheet();return setFontSize(-2)}view.style.transform='';zoom=Math.max(1,zoom-.25);return jump(position())})
+    button(row,'放大',()=>{if(reflow){closeSheet();return setFontSize(2)}view.style.transform='';zoom=Math.min(4,zoom+.35);return jump(position())})
     button(row,'全屏',()=>{closeSheet();screen.classList.add('full')})
     button(row,'添加标题',()=>editTitle())
     button(row,'查看知识摘录',()=>enter(true))
