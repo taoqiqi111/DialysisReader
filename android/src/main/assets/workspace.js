@@ -207,9 +207,16 @@
    const b=p.basic||emptyBasic()
    const head=document.createElement('div');head.className='between'
    const t=document.createElement('strong');t.textContent=b.name+' · 患者详情'
-   const edit=document.createElement('button');edit.className='pill';edit.textContent='编辑档案'
+   const acts=document.createElement('div');acts.style.cssText='display:flex;gap:6px;flex-shrink:0'
+   const edit=document.createElement('button');edit.className='pill';edit.textContent='编辑'
    edit.onclick=()=>openPatientModal(p)
-   head.append(t,edit);pane.append(head)
+   const del=document.createElement('button');del.className='pill danger-btn';del.textContent='删除'
+   del.onclick=()=>{
+     if(!confirm('确定删除患者「'+b.name+'」及其全部化验与用药记录？'))return
+     ws.patients=ws.patients.filter(x=>x.id!==p.id);activePid=null
+     store.save(ws);renderPatients();renderPatientDetail()
+   }
+   acts.append(edit,del);head.append(t,acts);pane.append(head)
    for(const f of schema){
      const val=f.t==='dose'?(b.doseVal?b.doseVal+' '+b.doseUnit:''):b[f.k]
      if(!val)continue
@@ -218,19 +225,73 @@
      const v=document.createElement('strong');v.textContent=val
      row.append(k,v);pane.append(row)
    }
+   // Independent Patient Medications
+   if(!Array.isArray(p.meds))p.meds=[]
+   const mh=document.createElement('div');mh.className='between';mh.style.marginTop='14px'
+   const mt=document.createElement('strong');mt.textContent='当前用药记录（'+p.meds.length+'）'
+   const madd=document.createElement('button');madd.className='pill';madd.textContent='＋ 新增用药'
+   madd.onclick=()=>openModal('新增用药 · '+b.name,(sec,close)=>{
+     const nameIn=document.createElement('input');nameIn.placeholder='药品名称，如 蔗糖铁 / 罗沙司他'
+     const doseIn=document.createElement('input');doseIn.placeholder='剂量与频次，如 100mg qd'
+     const l1=document.createElement('label');l1.append('药品名称',nameIn)
+     const l2=document.createElement('label');l2.append('剂量/频次',doseIn)
+     const sv=document.createElement('button');sv.className='primary';sv.textContent='保存用药'
+     sv.onclick=()=>{
+       if(!nameIn.value.trim())return
+       p.meds.unshift({id:Date.now(),name:nameIn.value.trim(),dose:doseIn.value.trim(),date:new Date().toISOString().slice(0,10)})
+       store.save(ws);renderPatientDetail();close()
+     }
+     sec.append(l1,l2,sv)
+   })
+   mh.append(mt,madd);pane.append(mh)
+   p.meds.forEach(m=>{
+     const mr=document.createElement('div');mr.className='list-row'
+     const mi=document.createElement('div')
+     const mn=document.createElement('strong');mn.textContent=m.name
+     const md=document.createElement('small');md.textContent=[m.dose,m.date].filter(Boolean).join(' · ')
+     mi.append(mn,md)
+     const rm=document.createElement('button');rm.className='pill';rm.textContent='移除'
+     rm.onclick=()=>{p.meds=p.meds.filter(x=>x.id!==m.id);store.save(ws);renderPatientDetail()}
+     mr.append(mi,rm);pane.append(mr)
+   })
    if(p.labs&&p.labs.length){
-     if(window.PdfLibrary) {
-       const related=document.createElement('div')
+     if(window.PdfLibrary){
+       const related=document.createElement('div');related.className='kb-chips';related.style.marginTop='12px'
        pane.append(related);window.PdfLibrary.link(related,p.labs)
      }
-     const lh=document.createElement('strong');lh.textContent='最近同步化验（'+p.labs.length+' 项，点击结果看原因）';lh.style.display='block';lh.style.marginTop='12px'
+     // Structured CDSS Review Card (Traceable CDS + Knowledge Base)
+     if(typeof DialysisKB!=='undefined'){
+       const evalRes=DialysisKB.evaluate(p.labs)
+       if(evalRes.notes&&evalRes.notes.length){
+         const card=document.createElement('div');card.className='cdss-card '+(evalRes.notes.join('').includes('紧急')?'high':'warn')
+         const ct=document.createElement('div');ct.className='cdss-title'
+         const cs=document.createElement('span');cs.textContent='临床辅助复核提示'
+         const tg=document.createElement('span');tg.className='cdss-tag';tg.textContent=evalRes.notes.join('').includes('紧急')?'紧急评估':'待核对'
+         ct.append(cs,tg);card.append(ct)
+         const cl=document.createElement('div');cl.className='cdss-line';cl.style.whiteSpace='pre-line';cl.textContent=evalRes.notes.join('\n')
+         card.append(cl)
+         if(p.meds&&p.meds.length){
+           const ml=document.createElement('div');ml.className='cdss-line';ml.textContent='用药核查：'+p.meds.map(x=>x.name+(x.dose?' '+x.dose:'')).join('、')
+           card.append(ml)
+         }
+         pane.append(card)
+       }
+     }
+     const hist=Array.isArray(p.labHistory)&&p.labHistory.length>1?p.labHistory[1].rows:null
+     const lh=document.createElement('strong');lh.textContent='最近同步化验（'+p.labs.length+' 项'+(Array.isArray(p.labHistory)?' · 共 '+p.labHistory.length+' 次记录':'')+'，点击看原因）';lh.style.display='block';lh.style.marginTop='12px'
      pane.append(lh)
      const grid=document.createElement('div');grid.className='core-grid'
-     p.labs.slice(0,12).forEach(r=>{
+     p.labs.slice(0,18).forEach(r=>{
        const tile=document.createElement('button');tile.className='metric-tile'
        const s=judgeRow(r)
        if(s.abnormal)tile.classList.add('red')
-       tile.textContent=(r.name||'项')+'\n'+(r.value||'—')+' '+(r.flag||'')
+       let delta=''
+       if(hist){
+         const prev=hist.find(x=>(x.name||'').trim()===(r.name||'').trim())
+         const nv=parseFloat(r.value),pv=prev?parseFloat(prev.value):NaN
+         if(Number.isFinite(nv)&&Number.isFinite(pv)&&nv!==pv)delta=(nv>pv?' ▲':' ▼')+(nv-pv>0?'+':'')+(nv-pv).toFixed(1)
+       }
+       tile.textContent=(r.name||'项')+'\n'+(r.value||'—')+' '+(r.flag||'')+delta
        tile.style.whiteSpace='pre-line';tile.style.fontSize='12px'
        tile.onclick=()=>{
          const box=document.createElement('details');box.open=true
@@ -254,7 +315,10 @@
    }
    if(!ws.patients.length){alert('请先在「患者」页新建一个档案，再同步化验结果');return}
    const target=ws.patients.find(x=>x.id===activePid)||ws.patients[0]
-   target.labs=rows.map(r=>({...r}))
+   const snap=rows.map(r=>({...r}))
+   if(!Array.isArray(target.labHistory))target.labHistory=target.labs&&target.labs.length?[{date:'历史',rows:target.labs}]:[]
+   target.labHistory.unshift({date:new Date().toISOString().slice(0,10),rows:snap})
+   target.labs=snap
    activePid=target.id;store.save(ws);renderPatientDetail();go('patients')
  }
 

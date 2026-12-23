@@ -71,6 +71,39 @@ summary{color:var(--accent);padding:6px 0;font-weight:600;cursor:pointer}
 .pill{width:auto;padding:5px 12px;border-radius:99px;font-size:12px}
 .core-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .metric-tile{border-radius:14px;padding:10px;text-align:left;background:var(--surface-2);border:1px solid var(--border);color:var(--ink)}
+/* Apple-style PDF Library Entry & Knowledge/CDSS Cards */
+.pdf-entry{display:flex;align-items:center;gap:12px;width:100%;padding:14px 15px;margin:0 0 12px;border-radius:20px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);color:var(--ink);text-align:left}
+.pdf-entry-ico{width:42px;height:42px;border-radius:13px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.pdf-entry-meta{flex:1;min-width:0}
+.pdf-entry-meta strong{display:block;font-size:15px;line-height:1.3}
+.pdf-entry-meta small{display:block;margin:2px 0 0;font-size:12px;color:var(--ink-2)}
+.pdf-entry-chev{color:var(--ink-3);font-size:18px;font-weight:500;flex-shrink:0}
+.kb-card{padding:15px;margin:12px 0;border-radius:22px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);font-size:13.5px;line-height:1.6;overflow-wrap:anywhere;text-align:left}
+.kb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.kb-badge{font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--teal-soft);color:var(--teal);flex-shrink:0}
+.kb-alert{white-space:pre-line;padding:10px 12px;border-radius:14px;background:var(--surface-2);color:var(--ink-2);font-size:13px;margin:6px 0}
+.kb-alert.is-alert{background:var(--high-bg);color:var(--high);border:1px solid var(--high-bd);font-weight:600}
+.kb-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.kb-chips button,.kb-chip{width:auto;padding:6px 12px;border-radius:99px;font-size:12px;background:var(--accent-soft);color:var(--accent);margin:0;white-space:normal;text-align:left}
+.kb-row{display:flex;gap:8px;margin:8px 0;align-items:center}
+.kb-row select{flex:1}
+.kb-btn-pill{width:auto;flex-shrink:0;padding:9px 14px;border-radius:12px;font-size:12px;background:var(--accent);color:#fff}
+.kb-btn-sub{width:auto;padding:7px 12px;border-radius:99px;font-size:12px;margin:6px 0}
+.kb-meta{font-size:12px;color:var(--ink-2);margin:6px 0}
+.kb-hit{padding:10px 12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border);margin:8px 0}
+.kb-hit-loc{font-size:11px;font-weight:700;color:var(--accent);margin-bottom:3px}
+.kb-hit-txt{white-space:pre-wrap;font-size:13px;color:var(--ink)}
+.cdss-card{padding:13px;margin:10px 0;border-radius:18px;background:var(--surface-2);border:1px solid var(--border)}
+.cdss-card.high{background:var(--high-bg);border-color:var(--high-bd)}
+.cdss-card.warn{background:var(--warn-bg);border-color:var(--warn-bd)}
+.cdss-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:14px}
+.cdss-tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--surface);color:var(--ink-2)}
+.cdss-card.high .cdss-tag{color:var(--high)}
+.cdss-card.warn .cdss-tag{color:var(--warn)}
+.cdss-line{font-size:12.5px;color:var(--ink-2);margin:5px 0 0;line-height:1.5}
+.trend-up{color:var(--high);font-weight:700}
+.trend-down{color:var(--ok);font-weight:700}
+.danger-btn{background:var(--high-bg)!important;color:var(--high)!important}
 </style>
 
 <!-- ==================== VIEW 1: 首页工作台 ==================== -->
@@ -89,7 +122,15 @@ summary{color:var(--accent);padding:6px 0;font-weight:600;cursor:pointer}
     </div>
   </div>
 
-  <button id="pdfLibrary" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 18px;border-radius:16px;background:var(--surface);color:var(--accent);border:1px solid #91b4c455;margin:12px 0;font-size:15px;font-weight:650">医学文库<span style="font-size:13px;font-weight:400">PDF 阅读与摘录　›</span></button><section class="dock">
+  <button id="pdfLibrary" class="pdf-entry">
+    <span class="pdf-entry-ico"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/><path d="M9 8h6M9 11.5h4"/></svg></span>
+    <span class="pdf-entry-meta">
+      <strong>医学文库 · PDF 阅读与摘录</strong>
+      <small>原版离线阅读 · 书签章节分段 · 摘录定位回跳</small>
+    </span>
+    <span class="pdf-entry-chev">›</span>
+  </button>
+  <section class="dock">
     <button class="dock-item" id="wsDockCam">
       <span class="dock-ico" style="background:var(--accent-soft);color:var(--accent)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
       <span>拍照识别</span>

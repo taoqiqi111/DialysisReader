@@ -96,20 +96,28 @@ window.DialysisKB = (() => {
   }
   function mount(id) {
     const box=document.getElementById(id)
-    box.style.cssText='margin:10px 0;padding:14px;border:1px solid #8aa8bd66;border-radius:16px;line-height:1.65;font-size:14px;overflow-wrap:anywhere;text-align:left'
-    node(box,'strong','血透知识库 · 复核提示')
+    if(!box)return
+    box.className='kb-card'
+    const head=node(box,'div','')
+    head.className='kb-head'
+    node(head,'strong','血透知识库 · 临床复核提示')
+    node(head,'span','Traceable CDS').className='kb-badge'
     const alert=node(box,'div','')
     alert.setAttribute('role','status')
-    alert.style.whiteSpace='pre-line'
+    alert.className='kb-alert'
     const links=node(box,'div','')
+    links.className='kb-chips'
     const pdfLinks=node(box,'div','')
+    pdfLinks.className='kb-chips'
     const details=node(box,'details','')
-    node(details,'summary','查阅原文与导入资料')
+    node(details,'summary','查阅原文、导入知识包与 RAGFlow 检索')
     const status=node(details,'div','')
+    status.className='kb-meta'
     const input=node(details,'input','')
     input.type='file'; input.accept='application/json'
     input.style.cssText='display:block;max-width:100%;margin:8px 0'
     const clear=node(details,'button','清除导入，恢复内置资料')
+    clear.className='kb-btn-sub'
     clear.onclick=()=>{ if(confirm('移除这台设备上的资料包？')) {
       localStorage.removeItem(key); error=''; load(embedded())
     }}
@@ -125,18 +133,22 @@ window.DialysisKB = (() => {
         error='';load(p)
       } catch(e) {status.textContent='导入失败，原资料保留。'+e.message}
     }
-    const select=node(details,'select','')
+    const ctrlRow=node(details,'div','')
+    ctrlRow.className='kb-row'
+    const select=node(ctrlRow,'select','')
     topics.forEach((list,i)=>select.add(new Option(list.slice(0,2).join(' / '),i)))
-    const remote=node(details,'button','RAGFlow 检索所选主题')
+    const remote=node(ctrlRow,'button','RAGFlow 检索')
+    remote.className='kb-btn-pill'
     remote.onclick=()=>window.RagSearch.open(select.selectedIndex)
     remote.hidden=!window.RagSearch
     const q=node(details,'input','')
-    q.placeholder='搜索原文，清空后按主题匹配'
-    q.style.cssText='width:100%;box-sizing:border-box;padding:9px;margin:8px 0;border:1px solid #8aa8bd88;border-radius:10px'
+    q.type='search'
+    q.placeholder='搜索原文关键词，清空后按所选主题匹配'
     const hits=node(details,'div','')
+    hits.className='kb-hits'
     let limit=6
     function refresh() {
-      status.textContent=error||(pack?pack.source+' · '+pack.paragraphs.length+' 段 / '+pack.tables.length+' 表 · 未审核，仅供查阅':'尚未导入私有 JSON 资料包，本地提示可独立运行。')
+      status.textContent=error||(pack?pack.source+' · '+pack.paragraphs.length+' 段 / '+pack.tables.length+' 表 · 未审核，仅供查阅':'尚未导入私有 JSON 资料包，本地规则与 PDF 摘录可独立运行。')
       clear.hidden=!pack
       hits.replaceChildren()
       if(!pack)return
@@ -144,10 +156,16 @@ window.DialysisKB = (() => {
       const found=index.filter(item=>words.some(w=>item[2].includes(w)))
       node(hits,'small','匹配 '+found.length+' 条 · 仅展示文字，排版与插图请核对 Word 原件')
       for(const [loc,text] of found.slice(0,limit)){
-        node(hits,'div',loc).style.color='#42749b'
-        node(hits,'div',text).style.whiteSpace='pre-wrap'
+        const item=node(hits,'div','')
+        item.className='kb-hit'
+        node(item,'div',loc).className='kb-hit-loc'
+        node(item,'div',text).className='kb-hit-txt'
       }
-      if(found.length>limit)node(hits,'button','继续查看').onclick=()=>{limit+=12;refresh()}
+      if(found.length>limit){
+        const more=node(hits,'button','继续查看')
+        more.className='kb-btn-sub'
+        more.onclick=()=>{limit+=12;refresh()}
+      }
     }
     q.oninput=select.onchange=()=>{limit=6;refresh()}
     let lastRows=[]
@@ -155,12 +173,12 @@ window.DialysisKB = (() => {
       lastRows=rows
       window.PdfLibrary?.link(pdfLinks,rows)
       const {notes,groups}=evaluate(rows)
-      alert.style.color=notes.length?'#bd4141':'inherit'
+      alert.classList.toggle('is-alert',!!notes.length)
       alert.textContent=notes.join('\n')||'未触发 Hb 复核规则，不代表其他指标正常。'
       links.replaceChildren()
       if(pack)for(const i of groups){
         const btn=node(links,'button',topics[i][0]+'相关原文')
-        btn.style.cssText='margin:4px 6px 4px 0;border:0;border-radius:9px;padding:6px 10px;background:#e5f0fa;color:#1c5074'
+        btn.className='kb-chip'
         btn.onclick=()=>{details.open=true;select.selectedIndex=i;q.value='';limit=6;refresh()}
       }
       if(groups.length && !q.value) select.selectedIndex=groups.includes(0)?0:groups[0]
