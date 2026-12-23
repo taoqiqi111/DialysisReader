@@ -23,8 +23,14 @@
   .scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px}
   .card{padding:15px;border:1px solid var(--edge);border-radius:20px;background:var(--paper);box-shadow:var(--shadow);margin:10px auto;overflow-wrap:anywhere;max-width:760px}
   small{display:block;color:var(--dim);font-size:12px;margin:4px 0}
-  #reader{flex:1;display:flex;flex-direction:column;min-height:0}
-  #viewport{flex:1;overflow:auto;overscroll-behavior:contain;position:relative;padding:8px 0}
+  #reader{width:100%;min-width:0;overflow:hidden;flex:1;display:flex;flex-direction:column;min-height:0}
+  #viewport{width:100%;min-width:0;min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;position:relative;padding:8px 0}
+  #screen{min-width:0;overflow:hidden}
+  #screen header{flex-wrap:nowrap}
+  #screen header button{flex:none}
+  #reader footer{flex-wrap:nowrap;gap:clamp(2px,1.5vw,8px);padding-inline:6px}
+  #reader footer button{padding-inline:clamp(4px,2.1vw,12px);white-space:nowrap}
+  #num{font-variant-numeric:tabular-nums}
   .page{position:relative;margin:0 auto 10px;background:white;border-radius:6px;box-shadow:0 4px 14px rgba(18,36,46,.12);overflow:hidden}
   .page canvas,.layer,.mark{position:absolute;inset:0;width:100%;height:100%}
   .layer{user-select:text;-webkit-user-select:text;color:transparent;line-height:1;cursor:text}
@@ -57,7 +63,7 @@
   #screen.full #reflowBar{display:none}
   </style>
   <div id="screen" hidden>
-  <header><button id="back">‹ 返回</button><strong id="name">医学文库</strong><button id="night">夜读</button></header>
+  <header><button id="back">‹ 返回</button><strong id="name">医学文库</strong><button id="fit" hidden>适宽</button><button id="night">夜读</button></header>
   <div id="shelf" class="scroll"><div class="row"><button class="primary" id="import">＋ 导入 PDF</button><button id="notes">知识摘录</button></div>
   <input type="file" accept="application/pdf" id="pick" hidden>
   <input type="search" id="query" placeholder="搜索文献名称"><div id="list"></div></div>
@@ -103,6 +109,7 @@
   }
   const save=b=>store(['books'],true,s=>s('books').put(b,b.id))
   function stop(){
+    resetScale();$('fit').hidden=true
     generation++;paintId++;observer?.disconnect();clearTimeout(saveTimer);worker?.terminate();worker=null
     for(const p of pending.values())p.reject(Error(''))
     pending.clear();book=null;target=null;mode='';view.classList.remove('draw')
@@ -222,7 +229,24 @@
       say(b.outline.length?'已按标题分段，可在目录中校正':'未发现可用标题，可在目录中手动添加')
     }catch(e){if(epoch===generation)say('标题分析中断，请使用手动目录')}
   }
-  let observer
+  const ratioCSS=CSS.supports('aspect-ratio','1 / 1')
+  let observer,layoutWidth=0,resizeFrame=0
+  function clearPinch(){
+    pinch=null
+    view.style.transform=''
+  }
+  function resetScale(){
+    clearPinch()
+    zoom=1
+    view.scrollLeft=0
+  }
+  function fitPage(){
+    const pos=pinch?.pos||position()
+    resetScale()
+    reflow=false
+    return jump(pos)
+  }
+  $('fit').onclick=safely(fitPage)
   function position(){
     const top=view.getBoundingClientRect().top
     let lo=0,hi=view.children.length-1
@@ -333,7 +357,8 @@
         return
       }
       const before=a.clientHeight,above=a.getBoundingClientRect().bottom<=view.getBoundingClientRect().top
-      a.style.height=a.clientWidth*data.h/data.w+'px'
+      a.style.aspectRatio=data.w+' / '+data.h
+      if(!ratioCSS)a.style.height=a.clientWidth*data.h/data.w+'px'
       if(above)view.scrollTop+=a.clientHeight-before
       const c=el(a,'canvas');c.width=data.w;c.height=data.h
       c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data.pixels),data.w,data.h),0,0)
@@ -384,12 +409,16 @@
     view.style.touchAction=reflow||continuous||zoom>1?'auto':'pan-y'
     observer?.disconnect();view.replaceChildren();view.scrollLeft=0
     page=clamp(pos.n,0,book.count-1);bar()
-    const width=Math.max(1,Math.floor(view.clientWidth*zoom))
+    layoutWidth=view.clientWidth
+    $('fit').hidden=false
+    // Relative sizing keeps both page edges visible even between WebView layout passes.
+    const pageWidth=(zoom*100)+'%'
+    const shape=ratioCSS?'aspect-ratio:100 / 141':'height:'+Math.round(layoutWidth*zoom*1.41)+'px'
     const frag=document.createDocumentFragment()
     const a0=continuous?0:page,a1=continuous?book.count:page+1
     for(let i=a0;i<a1;i++){
       const a=el(frag,'div','',reflow?'reflow-page':'page');a.dataset.n=i
-      a.style.cssText=reflow?'min-height:140px;font-size:'+fontSize+'px':'width:'+width+'px;height:'+Math.round(width*1.41)+'px'
+      a.style.cssText=reflow?'min-height:140px;font-size:'+fontSize+'px':'width:'+pageWidth+';'+shape
     }
     view.append(frag)
     const a=view.children[page-a0]
@@ -564,16 +593,29 @@
     drag=null
   })
   const distance=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)
-  view.addEventListener('touchstart',e=>{if(e.touches.length===2&&!mode){pinch={d:distance(e.touches),z:zoom,pos:position()};drag=null}},{passive:true})
+  view.addEventListener('touchstart',e=>{
+    if(e.touches.length===2&&!mode&&!reflow){
+      pinch={d:Math.max(1,distance(e.touches)),z:zoom,pos:position(),scale:zoom}
+      drag=null
+    }
+  },{passive:true})
   view.addEventListener('touchmove',e=>{
     if(!pinch||e.touches.length!==2)return
-    e.preventDefault();zoom=clamp(pinch.z*distance(e.touches)/pinch.d,1,4)
-    view.style.transform='scale('+zoom/pinch.z+')'
+    e.preventDefault();pinch.scale=clamp(pinch.z*distance(e.touches)/pinch.d,1,4)
+    view.style.transform='scale('+pinch.scale/pinch.z+')'
   },{passive:false})
   view.addEventListener('touchend',safely(async()=>{
     if(!pinch)return
-    const p=pinch.pos;pinch=null;view.style.transform='';await layout(p)
+    const {pos,z,scale}=pinch
+    const center=(view.scrollLeft+view.clientWidth/2)/z
+    clearPinch()
+    zoom=scale<1.04?1:scale
+    await layout(pos)
+    if(book&&zoom>1)view.scrollLeft=Math.max(0,center*zoom-view.clientWidth/2)
   }))
+  view.addEventListener('touchcancel',clearPinch)
+  window.addEventListener('blur',clearPinch)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearPinch()})
   async function fitContentWidth(){
     const pos=position()
     view.style.transform=''
@@ -596,7 +638,7 @@
   $('more').onclick=()=>{
     panel('阅读设置')
     const row=el(sheet,'div','','row')
-    button(row,reflow?'原版排版':'适应宽度（重排字号）',()=>{
+    button(row,reflow?'原版排版':'文字重排（调字号）',()=>{
       reflow=!reflow;view.style.transform='';zoom=1
       return jump(position())
     },'primary')
@@ -605,7 +647,7 @@
       return jump(position())
     })
     button(row,'切白边放大',()=>{reflow=false;closeSheet();return fitContentWidth()})
-    button(row,'原页宽',()=>{reflow=false;view.style.transform='';zoom=1;return jump(position())})
+    button(row,'适应屏幕宽度',fitPage)
     button(row,'缩小',()=>{view.style.transform='';zoom=Math.max(1,zoom-.25);return jump(position())})
     button(row,'放大',()=>{view.style.transform='';zoom=Math.min(4,zoom+.35);return jump(position())})
     button(row,'全屏',()=>{closeSheet();screen.classList.add('full')})
@@ -624,7 +666,19 @@
     return true
   }
   $('back').onclick=back
-  window.addEventListener('resize',()=>{if(book)safely(()=>layout(position()))()})
+  function widthChanged(){
+    if(!book||!view.clientWidth||view.clientWidth===layoutWidth)return
+    cancelAnimationFrame(resizeFrame)
+    resizeFrame=requestAnimationFrame(safely(async()=>{
+      if(!book||!view.clientWidth||view.clientWidth===layoutWidth)return
+      const pos=pinch?.pos||position()
+      resetScale()
+      await layout(pos)
+    }))
+  }
+  // Android split windows and inset changes can resize only the reader.
+  if(window.ResizeObserver)new ResizeObserver(widthChanged).observe(view)
+  window.addEventListener('resize',widthChanged)
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&book)safely(remember)()})
   function refreshLinks(){
     for(const node of document.querySelectorAll('[data-pdf-links]')){

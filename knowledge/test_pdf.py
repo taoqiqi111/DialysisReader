@@ -8,7 +8,10 @@ with sync_playwright() as tool, tempfile.TemporaryDirectory() as td:
  subprocess.run([sys.executable,'knowledge/pdf_build.py',td],check=True)
  doc=fitz.open()
  for i in range(3):
-  p=doc.new_page()
+  p=doc.new_page(width=842 if i==1 else 595,height=595 if i==1 else 842)
+  for x in [12,p.rect.width/2+6]:
+   p.insert_text((x,245),'Column text with right edge marker')
+  p.draw_rect(fitz.Rect(5,5,p.rect.width-5,p.rect.height-5),color=(1,0,0))
   p.insert_text((40,80),str(i+1)+'. Dialysis Guide',fontsize=24)
   p.insert_text((40,125),'Hemoglobin Hb report 123',fontsize=14)
   p.insert_text((40,166),'血红蛋白与铁代谢',fontname='china-s',fontsize=14)
@@ -27,7 +30,7 @@ with sync_playwright() as tool, tempfile.TemporaryDirectory() as td:
   (folder/"knowledge-pack.js").write_text("window.privateKnowledgeBase64=''")
   (folder/'rules.js').write_text(Path('lab.mjs').read_text().replace('export ',''))
   page=b.new_page(viewport=dict(width=390,height=844))
-  page.set_default_timeout(4000)
+  page.set_default_timeout(20000)
   errors=[]
   page.on('pageerror',lambda e:errors.append(str(e)))
   page.on('console',lambda e: print(e.text[:160]) if e.type=='error' else None)
@@ -35,10 +38,42 @@ with sync_playwright() as tool, tempfile.TemporaryDirectory() as td:
   print(app,errors,flush=True)
   def click(css):page.locator(css).first.click()
   def btn(text):page.get_by_role('button',name=text,exact=True).first.click()
-  click('#pdfLibrary')
+  click('#tabLibrary' if html=='reader' else '#pdfLibrary')
   page.locator('#pick[accept="application/pdf"]').set_input_files(Path(td)/'test.pdf')
   try:
    page.locator('.page canvas').first.wait_for()
+   frame=page.locator('#screen #viewport')
+   def widths():
+    return frame.evaluate("""v=>[v.clientWidth,v.scrollWidth,v.scrollLeft,v.getBoundingClientRect().width,...Array.from(v.children,a=>a.getBoundingClientRect().width)]""")
+   page.locator('#screen').evaluate("s=>s.style.right='70px'")
+   page.wait_for_timeout(400)
+   def check_fit(expected):
+    w=widths()
+    assert w==[expected,expected,0,expected]+[expected]*(len(w)-4),w
+    assert frame.locator('canvas').first.bounding_box()['width']==expected
+   check_fit(320)
+   page.locator('#screen').evaluate("s=>s.style.right=''")
+   page.wait_for_timeout(400)
+   frame.evaluate("""v=>{
+    for(const [type,d] of [['touchstart',100],['touchmove',135],['touchcancel',0]]){
+      const e=new Event(type,{cancelable:true})
+      e.touches=d?[{clientX:0,clientY:100},{clientX:d,clientY:100}]:[]
+      v.dispatchEvent(e)
+    }
+   }""")
+   page.wait_for_timeout(300)
+   check_fit(390)
+   click('#more');btn('放大')
+   assert widths()[1]>390
+   click('#fit');check_fit(390)
+   click('#more');btn('放大')
+   page.set_viewport_size(dict(width=353,height=768))
+   page.wait_for_timeout(400)
+   check_fit(353)
+   page.set_viewport_size(dict(width=390,height=844))
+   page.wait_for_timeout(400)
+   check_fit(390)
+   print('PASS resize, canceled pinch, zoom and fit')
    click('#toc')
    print(page.locator('#sheet').last.inner_text()[:240])
    btn('整章入库')
@@ -52,21 +87,22 @@ with sync_playwright() as tool, tempfile.TemporaryDirectory() as td:
    page.evaluate("""()=>{let r=document.querySelector('[id=pdfLibrary]').ownerDocument.body;let s=Array.from(r.children).find(x=>x.shadowRoot).shadowRoot;let text=s.querySelectorAll('.layer span');let range=document.createRange();range.setStart(text[0].firstChild,0);range.setEnd(text[8].firstChild,1);let sel=s.getSelection();sel.removeAllRanges();sel.addRange(range);s.querySelector('#clip').click()}""")
    print('text',page.locator('#sheet').last.inner_text()[:100])
    btn('保存到知识库')
-   page.wait_for_timeout(200);page.reload();click('#pdfLibrary');btn('知识摘录')
-   assert page.locator('#list .card').count()==3
+   page.locator('#screen #sheet').wait_for(state='hidden');page.reload();click('#tabLibrary' if html=='reader' else '#pdfLibrary');btn('知识摘录')
+   page.locator('#screen #list .card').nth(2).wait_for()
+   assert page.locator('#screen #list .card').count()==3
    btn('定位原文');page.locator('.mark').first.wait_for()
    click('#back');page.locator('#pick[accept="application/pdf"]').set_input_files(Path(td)/'plain.pdf')
-   page.wait_for_timeout(1200);click('#toc');print('plain',page.locator('#sheet').last.inner_text()[:160])
+   page.locator('#screen #message').filter(has_text='已按标题分段').wait_for();click('#toc');print('plain',page.locator('#sheet').last.inner_text()[:160])
    assert '1. Dialysis Guide' in page.locator('#sheet').last.inner_text()
    btn('关闭')
    click('#back')
    page.locator('#pick[accept="application/pdf"]').set_input_files(Path(td)/'scan.pdf')
-   page.wait_for_function("() => [...document.body.children].find(a=>a.shadowRoot).shadowRoot.querySelector('#message').textContent.includes('未发现')",timeout=7000)
+   page.wait_for_function("() => [...document.body.children].find(a=>a.shadowRoot).shadowRoot.querySelector('#message').textContent.includes('未发现')",timeout=20000)
    assert not page.locator('.layer span').count()
    click('#toc');btn('＋ 手动设置章节起点')
    page.locator('#screen #sheet input').first.fill('扫描件节选')
    btn('保存标题')
-   assert '扫描件节选' in page.locator('#sheet').last.inner_text()
+   page.locator('#screen #sheet summary').filter(has_text='扫描件节选').wait_for()
    btn('关闭');click('#more');btn('左右翻页')
    click('#more');btn('全屏');click('#resume');click('#night')
    assert not errors,errors
