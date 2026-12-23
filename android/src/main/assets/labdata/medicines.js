@@ -115,6 +115,14 @@ const Medicines=(()=>{
      add(box,'p',d.group.title+'　'+d.group.context)
      add(box,'p','核对重点　'+d.note)
      if(d.labs.length)add(box,'p','相关检验　'+d.labs.map(c=>LabNotes.entries.find(e=>e.code===c).name).join('、'))
+     const source=add(box,'a','在线查美国说明书 · DailyMed ↗')
+     source.href='https://dailymed.nlm.nih.gov/dailymed/search.cfm?query='+encodeURIComponent(d.en)
+     source.target='_blank';source.rel='noopener noreferrer'
+     source.style.cssText='display:inline-block;color:#006859;padding:10px 0;font-weight:600'
+     if(typeof Device!=='undefined'&&typeof Device.openLabel==='function'){
+       source.onclick=event=>{event.preventDefault();Device.openLabel(d.en)}
+     }
+     add(box,'p','在浏览器按英文名查询，请核对成分、剂型与地区差异。')
      fold(box,'资料线索与版本',src=>{
        add(src,'p','编写于 2026-12-23 · 待药师审核。剂型为举例，专题资料不等于本品说明书。')
        add(src,'p',topics[d.group.topic].join('　'))
@@ -174,5 +182,5 @@ const Medicines=(()=>{
      update()
    }
  }
- return {all,groups,topics,labels,byLab,guidance,related,attach,search,mount}
+ return {all,groups,topics,labels,byLab,guidance,related,attach,search,mount,card}
 })()

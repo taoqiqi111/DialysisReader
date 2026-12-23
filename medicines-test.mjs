@@ -91,3 +91,12 @@ for(const q of Object.keys(results))assert.deepEqual(Array.from(m.search(q),d=>d
 ctx.Device.medicineNames=()=>{throw Error('unavailable')}
 assert.equal(m.search('络活喜')[0].name,'氨氯地平')
 console.log('PASS 127 medicine entries, 14 groups, 17 lab links, UI, SQLite and local fallback')
+for(const d of m.all){
+  const el=element('div')
+  m.card(el,d);open(el.children[0])
+  const link=el.children[0].children.find(n=>n.tag==='a')
+  assert.equal(link.href,'https://dailymed.nlm.nih.gov/dailymed/search.cfm?query='+encodeURIComponent(d.en))
+  assert.match(d.en,/^[A-Za-z0-9 -]{1,100}$/)
+  assert.equal(link.rel,'noopener noreferrer')
+}
+console.log('PASS DailyMed links for all 127 entries')

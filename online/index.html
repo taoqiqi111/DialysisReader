@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>透析随访 · 药品手册</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="inner">
+<div class="brand"><svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#007e79"/><path d="M16 5C12 10 8 14 8 19a8 8 0 0 0 16 0c0-5-4-9-8-14Z" fill="#fff"/><path d="M9 19h4l2-4 2 7 2-3h4" fill="none" stroke="#007e79" stroke-width="1.7" stroke-linejoin="round"/></svg>透析随访</div>
+<nav><button id="drugs" aria-pressed="true">药品手册</button><button id="labs" aria-pressed="false">化验核对</button></nav>
+</div></header>
+<main>
+<section id="book">
+<h1>药品手册</h1>
+<div class="tools"><label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="q" placeholder="搜索药名、别名或指标" aria-label="搜索药品" autocomplete="off"></label>
+<select id="category" aria-label="药品分类"><option value="">全部分类</option></select></div>
+<p class="help">选择药品查看核对要点和美国说明书入口。仅供查阅，资料待药师审核。</p>
+<div id="topics"></div>
+<div class="line"><h2 id="count" role="status"></h2><button class="link" id="reset" hidden>清除筛选</button></div>
+<div id="items"></div>
+</section>
+<section id="check" hidden>
+<h1>化验核对</h1>
+<p class="help">输入原单数值、单位和参考区间，或导入 DialysisReader 导出的化验单 JSON。数据仅在当前页面处理。</p>
+<div class="tools"><button class="primary" id="add">＋ 添加项目</button><button id="upload">导入 JSON</button><input type="file" id="file" accept=".json,application/json" hidden><button class="link" id="sample">虚拟示例</button></div>
+<p id="error" role="alert"></p>
+<div class="line"><h2 id="stats" role="status"></h2><button class="link" id="clear">清空</button></div>
+<div id="rows"></div>
+</section>
+<footer>仅供核对已有用药，不能根据异常值自行调整处方。<br>药品资料版本 2026-12-23</footer>
+</main>
+<script src="clinical.js"></script><script src="medlist.js"></script><script src="medicines.js"></script>
+<script type="module" src="app.js"></script>
+</body></html>

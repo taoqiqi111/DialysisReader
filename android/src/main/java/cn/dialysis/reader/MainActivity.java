@@ -62,6 +62,15 @@ public final class MainActivity extends Activity {
     }
     private final MedicineIndex medicines = new MedicineIndex();
     public class Bridge {
+        @JavascriptInterface public void openLabel(String name){
+            if(name==null || !name.matches("[A-Za-z0-9 -]{1,100}"))return;
+            Uri url=Uri.parse("https://dailymed.nlm.nih.gov/dailymed/search.cfm")
+                .buildUpon().appendQueryParameter("query",name).build();
+            runOnUiThread(()->{
+                try{startActivity(new Intent(Intent.ACTION_VIEW,url));}
+                catch(ActivityNotFoundException ex){message("未找到可打开说明书的浏览器");}
+            });
+        }
         @JavascriptInterface public String medicineNames(String term){
             return medicines.names(getAssets(), term);
         }
