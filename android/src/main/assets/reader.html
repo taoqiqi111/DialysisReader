@@ -58,7 +58,7 @@ summary{color:var(--accent);padding:6px 0;font-weight:600;cursor:pointer}
 .dock-ico{width:46px;height:46px;border-radius:15px;display:flex;align-items:center;justify-content:center}
 /* Bottom Glass Tab Bar */
 .bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--glass);backdrop-filter:blur(20px) saturate(180%);border-top:1px solid var(--sep);padding:6px 12px calc(6px + env(safe-area-inset-bottom));display:flex;justify-content:space-around}
-.tab-btn{width:auto;min-width:74px;min-height:44px;background:transparent;color:var(--ink-3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;padding:4px 10px}
+.tab-btn{flex:1;min-width:0;min-height:46px;background:transparent;color:var(--ink-3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;padding:4px 2px;white-space:nowrap}
 .tab-btn.active{color:var(--accent)}
 /* Modals & Sheets */
 #sheet,#panel,.ws-modal{position:fixed;inset:0;overflow:auto;background:var(--bg);padding:14px 14px 32px;z-index:40}
@@ -122,14 +122,6 @@ summary{color:var(--accent);padding:6px 0;font-weight:600;cursor:pointer}
     </div>
   </div>
 
-  <button id="pdfLibrary" class="pdf-entry">
-    <span class="pdf-entry-ico"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/><path d="M9 8h6M9 11.5h4"/></svg></span>
-    <span class="pdf-entry-meta">
-      <strong>医学文库 · PDF 阅读与摘录</strong>
-      <small>原版离线阅读 · 书签章节分段 · 摘录定位回跳</small>
-    </span>
-    <span class="pdf-entry-chev">›</span>
-  </button>
   <section class="dock">
     <button class="dock-item" id="wsDockCam">
       <span class="dock-ico" style="background:var(--accent-soft);color:var(--accent)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
@@ -141,7 +133,7 @@ summary{color:var(--accent);padding:6px 0;font-weight:600;cursor:pointer}
     </button>
     <button class="dock-item" id="wsDockDrugs">
       <span class="dock-ico" style="background:var(--warn-bg);color:var(--warn)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14l-1.8 6.8a2 2 0 0 1-1.9 1.5H8.7a2 2 0 0 1-1.9-1.5Z"/><path d="M12 7v10M9 12h6"/><path d="M14 4l3 4"/></svg></span>
-      <span>药品手册</span>
+      <span>药品检验</span>
     </button>
     <button class="dock-item" id="wsDockRem">
       <span class="dock-ico" style="background:var(--teal-soft);color:var(--teal)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M9 15l2 2 4-4"/></svg></span>
@@ -161,13 +153,15 @@ summary{color:var(--accent);padding:6px 0;font-weight:600;cursor:pointer}
     <div class="between" style="margin-bottom:6px"><strong>复查待办</strong><button class="pill" id="wsAddRemBtn">＋ 新增提醒</button></div>
     <div id="wsReminderList"></div>
   </section>
-
-  <section><details id="medicines"></details></section>
-  <section><details id="browse"><summary>检验项目与参考资料（84 项）</summary><div id="catalog"></div></details></section>
+  <button id="pdfLibrary" hidden></button>
 </div>
 
-<!-- ==================== VIEW 2: 识别与核对（完整原引擎） ==================== -->
+<!-- ==================== VIEW 2: 识别与核对（从患者详情或快捷入口进入） ==================== -->
 <div id="viewScan" hidden>
+  <div class="between" style="margin:0 0 10px">
+    <button id="wsBackFromScan" class="pill" style="flex-shrink:0">‹ 返回</button>
+    <strong id="wsScanTarget" style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:right">识别化验单 / 随访表</strong>
+  </div>
   <section>
     <div class="between" style="margin-bottom:8px"><strong>单据版式与图片导入</strong></div>
     <select id="mode"></select>
@@ -206,6 +200,21 @@ summary{color:var(--accent);padding:6px 0;font-weight:600;cursor:pointer}
     <div id="wsPatientList"></div>
   </section>
   <section id="wsPatientDetail" hidden></section>
+</div>
+
+<!-- ==================== VIEW 4: 药品与检验参考 ==================== -->
+<div id="viewRef" hidden>
+  <section><details id="medicines" open></details></section>
+  <section><details id="browse" open><summary>检验项目与参考资料（84 项）</summary><div id="catalog"></div></details></section>
+  <section>
+    <div class="between">
+      <div>
+        <strong>透析临床计算器</strong>
+        <small style="display:block;margin:2px 0 0">URR · Daugirdas spKt/V · 校正血钙</small>
+      </div>
+      <button class="pill" id="wsRefCalcBtn">打开 ›</button>
+    </div>
+  </section>
 </div>
 
 <!-- ==================== OVERLAY: 整单云端 AI ==================== -->
@@ -258,11 +267,12 @@ summary{color:var(--accent);padding:6px 0;font-weight:600;cursor:pointer}
 <!-- ==================== OVERLAY: 新建/编辑档案 & 提醒 & 计算器 ==================== -->
 <div id="wsModal" class="ws-modal" hidden></div>
 
-<!-- ==================== BOTTOM 3-TAB GLASS NAV ==================== -->
+<!-- ==================== BOTTOM 4-TAB GLASS NAV ==================== -->
 <nav class="bottom-bar">
   <button class="tab-btn active" id="tabHome"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>首页</span></button>
-  <button class="tab-btn" id="tabScan"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 7V5a2 2 0 0 1 2-2h2M16 3h2a2 2 0 0 1 2 2v2M20 17v2a2 2 0 0 1-2 2h-2M8 21H6a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>识别核对</span></button>
   <button class="tab-btn" id="tabPatients"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3.5"/><path d="M3 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><path d="M16 7.5a3 3 0 0 1 0 5.5"/><path d="M19 19c0-2.4-1.5-4.3-3.8-5"/></svg><span>患者</span></button>
+  <button class="tab-btn" id="tabLibrary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/><path d="M9 8h6M9 11.5h4"/></svg><span>医学文库</span></button>
+  <button class="tab-btn" id="tabRef"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14l-1.8 6.8a2 2 0 0 1-1.9 1.5H8.7a2 2 0 0 1-1.9-1.5Z"/><path d="M12 7v10M9 12h6"/><path d="M14 4l3 4"/></svg><span>药品检验</span></button>
 </nav>
 
 <script src="knowledge-pack.js"></script><script src="trace.js"></script><script src="pdf.js"></script><script src="knowledge.js"></script><script>DialysisKB.mount("kb")</script>

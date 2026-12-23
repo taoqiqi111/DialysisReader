@@ -38,23 +38,39 @@
  ]
  const emptyBasic=()=>({name:'',sex:'',age:'',firstDate:'',date:'',access:'',signs:'',freq:'',hdModel:'',hdfModel:'',anticoag:'',doseVal:'',doseUnit:'IU',dryWt:''})
 
+ let lastTab='home'
  function go(tab){
-   const views={home:'viewHome',scan:'viewScan',patients:'viewPatients'}
-   const tabs={home:'tabHome',scan:'tabScan',patients:'tabPatients'}
+   const views={home:'viewHome',scan:'viewScan',patients:'viewPatients',ref:'viewRef'}
+   const tabs={home:'tabHome',patients:'tabPatients',ref:'tabRef'}
    for(const k of Object.keys(views)){
-     el(views[k]).hidden=k!==tab
-     el(tabs[k]).classList.toggle('active',k===tab)
+     const node=el(views[k]);if(node)node.hidden=k!==tab
+   }
+   for(const k of Object.keys(tabs)){
+     const btn=el(tabs[k]);if(btn)btn.classList.toggle('active',k===tab||(tab==='scan'&&k==='patients'))
+   }
+   if(tab!=='scan')lastTab=tab
+   if(tab==='ref'){
+     const b=el('browse'),c=el('catalog')
+     if(b&&c&&!c.children.length&&typeof clinicalIndex==='function')clinicalIndex(c)
+   }
+   if(tab==='scan'){
+     const p=ws.patients.find(x=>x.id===activePid)
+     const lbl=el('wsScanTarget')
+     if(lbl)lbl.textContent=p?'当前关联患者：'+((p.basic&&p.basic.name)||p.id):'识别化验单 / 随访表'
    }
    window.scrollTo(0,0)
  }
  el('tabHome').onclick=()=>go('home')
- el('tabScan').onclick=()=>go('scan')
  el('tabPatients').onclick=()=>{renderPatients();go('patients')}
+ el('tabLibrary').onclick=()=>{const b=el('pdfLibrary');if(b)b.click()}
+ el('tabRef').onclick=()=>go('ref')
  el('wsGoScanQuick').onclick=()=>go('scan')
+ el('wsBackFromScan').onclick=()=>go(lastTab==='patients'?'patients':'home')
+ if(el('wsRefCalcBtn'))el('wsRefCalcBtn').onclick=()=>openCalcModal()
 
  el('wsDockCam').onclick=()=>{go('scan');el('camera').click()}
  el('wsDockPick').onclick=()=>{go('scan');el('pick').click()}
- el('wsDockDrugs').onclick=()=>{const d=el('medicines');d.open=true;d.scrollIntoView({behavior:'smooth'})}
+ el('wsDockDrugs').onclick=()=>go('ref')
  el('wsDockRem').onclick=()=>openReminderModal()
  el('wsAddRemBtn').onclick=()=>openReminderModal()
  el('wsDockCalc').onclick=()=>openCalcModal()
@@ -217,6 +233,13 @@
      store.save(ws);renderPatients();renderPatientDetail()
    }
    acts.append(edit,del);head.append(t,acts);pane.append(head)
+   // Prominent Scan Entry inside Patient Detail
+   const scanBtn=document.createElement('button')
+   scanBtn.className='primary'
+   scanBtn.style.margin='10px 0 6px'
+   scanBtn.textContent='拍照 / 导入化验单或随访表识别'
+   scanBtn.onclick=()=>{activePid=p.id;go('scan')}
+   pane.append(scanBtn)
    for(const f of schema){
      const val=f.t==='dose'?(b.doseVal?b.doseVal+' '+b.doseUnit:''):b[f.k]
      if(!val)continue
