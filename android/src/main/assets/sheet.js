@@ -1,4 +1,4 @@
-// Android application only. Networking is handled by CloudReview on the Java bridge.
+﻿// Android application only. Networking is handled by CloudReview on the Java bridge.
 const FormReader=(()=>{
  const services=[
    ['阿里云百炼 · 北京','https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions','qwen3-vl-plus'],
@@ -104,11 +104,11 @@ const FormReader=(()=>{
    let endpoint
    try{
      endpoint=new URL(url.value.trim())
-     if(endpoint.protocol!=='https:'||endpoint.username||endpoint.password||endpoint.search||endpoint.hash||
+     const okScheme=hasStore?(endpoint.protocol==='https:'||endpoint.protocol==='http:'):endpoint.protocol==='https:'; if(!okScheme||endpoint.username||endpoint.password||endpoint.search||endpoint.hash||
         !endpoint.pathname.endsWith('/chat/completions'))throw Error()
-   }catch{return msg('请核对 HTTPS 接口地址，末尾应为 /chat/completions。')}
+   }catch{return msg('请核对 HTTP/HTTPS 接口地址，末尾应为 /chat/completions。')}
    const name=model.value.trim(),secret=key.value.trim()
-   if(!/^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,119}$/.test(name)||!/^[!-~]{1,512}$/.test(secret))return msg('请检查模型 ID 和 API Key。')
+   const okKey=hasStore?(!secret||/^[!-~]{1,512}$/.test(secret)):/^[!-~]{1,512}$/.test(secret); if(!/^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,119}$/.test(name)||!okKey)return msg('请检查模型 ID 和 API Key。')
    const images=crops.map(c=>c.toDataURL('image/jpeg',.93))
    const payload=JSON.stringify(images)
    if(payload.length>8000000||images.some(v=>v.length>6000000||!v.startsWith('data:image/jpeg;base64,/9j/')))return msg('裁片过大或无效，请缩小范围或分开识别。')

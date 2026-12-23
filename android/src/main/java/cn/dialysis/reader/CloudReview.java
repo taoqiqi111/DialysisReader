@@ -4,7 +4,6 @@ import android.content.Context;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
-import javax.net.ssl.HttpsURLConnection;
 import org.json.*;
 
 final class CloudReview {
@@ -18,9 +17,13 @@ final class CloudReview {
             return bytes.toString("UTF-8");
         }
     }
+    private static boolean validScheme(URI target) {
+        String s=target.getScheme();
+        return "https".equalsIgnoreCase(s)||"http".equalsIgnoreCase(s);
+    }
     static String run(Context ctx,String endpoint,String model,String key,String field,String jpeg) throws Exception {
         URI target=new URI(endpoint);
-        if(!"https".equalsIgnoreCase(target.getScheme())||target.getHost()==null||
+        if(!validScheme(target)||target.getHost()==null||
             target.getRawUserInfo()!=null||target.getRawQuery()!=null||target.getFragment()!=null||
             !target.getPath().endsWith("/chat/completions")||model.trim().isEmpty()||
             jpeg.length()>6000000||!jpeg.startsWith("/9j/"))throw new IOException();
@@ -43,10 +46,10 @@ final class CloudReview {
 
     static String sheet(Context ctx,String endpoint,String model,String key,String type,String images) throws Exception {
         URI target=new URI(endpoint);
-        if(!"https".equalsIgnoreCase(target.getScheme())||target.getHost()==null||
+        if(!validScheme(target)||target.getHost()==null||
             target.getRawUserInfo()!=null||target.getRawQuery()!=null||target.getFragment()!=null||
             !target.getPath().endsWith("/chat/completions")||!model.matches("[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,119}")||
-            !key.matches("[!-~]{1,512}")||images.length()>8000000)throw new IOException();
+            (!key.isEmpty()&&!key.matches("[!-~]{1,512}"))||images.length()>8000000)throw new IOException();
         JSONObject prompts=new JSONObject(read(ctx.getAssets().open("prompts.json")));
         String instruction=prompts.getJSONObject("sheets").getString(type);
         JSONArray crops=new JSONArray(images);
@@ -66,7 +69,7 @@ final class CloudReview {
     }
 
     private static JSONObject post(URI target,String key,JSONObject body) throws Exception {
-        HttpsURLConnection c=(HttpsURLConnection)target.toURL().openConnection();
+        HttpURLConnection c=(HttpURLConnection)target.toURL().openConnection();
         try {
             c.setConnectTimeout(15000);c.setReadTimeout(90000);c.setUseCaches(false);
             c.setInstanceFollowRedirects(false);c.setRequestMethod("POST");c.setDoOutput(true);

@@ -5,9 +5,9 @@ import android.app.AlertDialog;
 import android.text.InputType;
 import android.webkit.JavascriptInterface;
 import android.widget.*;
+import java.net.HttpURLConnection;
 import java.net.URL;
 import java.io.*;
-import javax.net.ssl.HttpsURLConnection;
 import org.json.*;
 import java.nio.charset.StandardCharsets;
 
@@ -37,7 +37,7 @@ public final class RagSearch {
             TextView notice = new TextView(host);
             notice.setText("仅发送主题「" + TOPICS[topic] + "」、数据集 ID 和凭据。请核对服务地址。密钥不保存。");
             box.addView(notice);
-            EditText url = field(box, "https://你的 RAGFlow 服务");
+            EditText url = field(box, "http:// 或 https:// 你的 RAGFlow 服务");
             EditText id = field(box, "数据集 ID");
             EditText token = field(box, "RAGFlow API Key");
             token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -69,10 +69,11 @@ public final class RagSearch {
 
     static String retrieve(String base, String dataset, String key, String topic) throws Exception {
         URL target = new URL(base.replaceAll("/+$", "") + "/api/v1/retrieval");
-        if (!"https".equals(target.getProtocol()) || target.getUserInfo()!=null ||
+        String protocol = target.getProtocol();
+        if ((!"https".equalsIgnoreCase(protocol) && !"http".equalsIgnoreCase(protocol)) || target.getUserInfo()!=null ||
             target.getQuery()!=null || target.getRef()!=null || key.isEmpty() || dataset.isEmpty())
             throw new IOException();
-        HttpsURLConnection conn = (HttpsURLConnection)target.openConnection();
+        HttpURLConnection conn = (HttpURLConnection)target.openConnection();
         try {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(8000);

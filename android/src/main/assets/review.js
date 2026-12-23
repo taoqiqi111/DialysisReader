@@ -106,9 +106,10 @@ function startReview(cloud){
     let url
     try{
       url=new URL(endpoint)
-      if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||
+      const okScheme=reviewHasStore?(url.protocol==='https:'||url.protocol==='http:'):url.protocol==='https:'
+      if(!okScheme||url.username||url.password||url.search||url.hash||
         !url.pathname.endsWith('/chat/completions')||!model)throw Error()
-    }catch{ $('notice').textContent='请填写完整 HTTPS 接口和视觉模型 ID。';return }
+    }catch{ $('notice').textContent='请填写完整 HTTP/HTTPS 接口和视觉模型 ID。';return }
     if(!reviewHasStore){
       $('consent').checked=false
       if(!confirm('本次仅发送预览裁图和内置提示词，并向此地址提交所填 API Key。请核实脱敏及接收方。\n'+url.href+'\n模型 '+model+'\n字段 '+(labFields[field]||field)+'\n确认发送？'))return
