@@ -64,6 +64,7 @@
  el('tabPatients').onclick=()=>{renderPatients();go('patients')}
  el('tabLibrary').onclick=()=>{const b=el('pdfLibrary');if(b)b.click()}
  el('tabRef').onclick=()=>go('ref')
+ window.DialysisGo=tab=>{if(tab==='patients')renderPatients();go(tab)}
  el('wsGoScanQuick').onclick=()=>go('scan')
  el('wsBackFromScan').onclick=()=>go(lastTab==='patients'?'patients':'home')
  if(el('wsRefCalcBtn'))el('wsRefCalcBtn').onclick=()=>openCalcModal()

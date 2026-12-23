@@ -5,10 +5,10 @@
   const root=host.attachShadow({mode:'open'})
   root.innerHTML=`<style>
   *,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent} [hidden]{display:none!important}
-  #screen{--bg:#E7F0F5;--paper:rgba(255,255,255,.76);--surface-2:rgba(244,249,252,.72);--ink:#10222C;--dim:#546D7C;--accent:#1B5E75;--accent-2:#28809E;--accent-soft:rgba(27,94,117,.12);--edge:rgba(255,255,255,.68);--glass:rgba(255,255,255,.64);--shadow:0 2px 6px rgba(16,38,52,.06),0 14px 32px -14px rgba(16,38,52,.14),inset 0 1px 0 rgba(255,255,255,.9);
-    font:14px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans SC",system-ui,sans-serif;-webkit-font-smoothing:antialiased;position:fixed;inset:0;z-index:2147483640;display:flex;flex-direction:column;background:var(--bg);background-image:radial-gradient(at 12% 8%,rgba(130,206,228,.40) 0px,transparent 48%),radial-gradient(at 90% 18%,rgba(94,205,192,.32) 0px,transparent 44%);color:var(--ink);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);text-align:left}
-  @media(prefers-color-scheme:dark){#screen{--bg:#081015;--paper:rgba(20,32,40,.72);--surface-2:rgba(28,43,53,.66);--ink:#EDF4F7;--dim:#8FA6B3;--accent:#4CC0E6;--accent-2:#6ED0EF;--accent-soft:rgba(76,192,230,.18);--edge:rgba(255,255,255,.14);--glass:rgba(16,27,34,.66);--shadow:0 2px 8px rgba(0,0,0,.35),0 16px 36px -14px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.16);background-image:radial-gradient(at 10% 8%,rgba(28,110,138,.36) 0px,transparent 46%),radial-gradient(at 92% 18%,rgba(20,120,112,.30) 0px,transparent 46%)}}
-  #screen.dark{--bg:#081015;--paper:rgba(20,32,40,.72);--surface-2:rgba(28,43,53,.66);--ink:#EDF4F7;--dim:#8FA6B3;--accent:#4CC0E6;--accent-2:#6ED0EF;--accent-soft:rgba(76,192,230,.18);--edge:rgba(255,255,255,.14);--glass:rgba(16,27,34,.66);--shadow:0 2px 8px rgba(0,0,0,.35),0 16px 36px -14px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.16);background-image:radial-gradient(at 10% 8%,rgba(28,110,138,.36) 0px,transparent 46%),radial-gradient(at 92% 18%,rgba(20,120,112,.30) 0px,transparent 46%)}
+  #screen{--bg:#DCEAF8;--paper:rgba(255,255,255,.74);--surface-2:rgba(244,249,255,.68);--ink:#0A1C2E;--dim:#3C5873;--accent:#0A66C2;--accent-2:#1D8CF8;--accent-soft:rgba(10,102,194,.12);--edge:rgba(255,255,255,.76);--glass:rgba(255,255,255,.64);--glass-strong:rgba(255,255,255,.86);--rim:rgba(255,255,255,.96);--shadow:0 3px 8px rgba(10,36,72,.06),0 18px 36px -14px rgba(10,56,112,.16),inset 0 1px 0 var(--rim);
+    font:14px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans SC",system-ui,sans-serif;-webkit-font-smoothing:antialiased;position:fixed;inset:0;z-index:2147483640;display:flex;flex-direction:column;background:var(--bg);background-image:radial-gradient(at 8% 6%,rgba(29,140,248,.42) 0px,transparent 46%),radial-gradient(at 92% 10%,rgba(0,196,180,.36) 0px,transparent 44%),radial-gradient(at 85% 78%,rgba(124,92,255,.24) 0px,transparent 48%),radial-gradient(at 12% 86%,rgba(56,189,248,.32) 0px,transparent 48%);color:var(--ink);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);text-align:left}
+  @media(prefers-color-scheme:dark){#screen{--bg:#050B14;--paper:rgba(16,28,46,.70);--surface-2:rgba(22,38,60,.64);--ink:#F0F6FF;--dim:#9FB8D4;--accent:#45A5FF;--accent-2:#72BEFF;--accent-soft:rgba(69,165,255,.18);--edge:rgba(148,200,255,.16);--glass:rgba(12,22,36,.66);--glass-strong:rgba(20,36,58,.84);--rim:rgba(255,255,255,.20);--shadow:0 3px 10px rgba(0,0,0,.40),0 18px 40px -14px rgba(0,0,0,.62),inset 0 1px 0 var(--rim);background-image:radial-gradient(at 8% 6%,rgba(29,140,248,.38) 0px,transparent 46%),radial-gradient(at 92% 14%,rgba(0,196,180,.30) 0px,transparent 46%),radial-gradient(at 82% 84%,rgba(116,86,255,.26) 0px,transparent 50%)}}
+  #screen.dark{--bg:#050B14;--paper:rgba(16,28,46,.70);--surface-2:rgba(22,38,60,.64);--ink:#F0F6FF;--dim:#9FB8D4;--accent:#45A5FF;--accent-2:#72BEFF;--accent-soft:rgba(69,165,255,.18);--edge:rgba(148,200,255,.16);--glass:rgba(12,22,36,.66);--glass-strong:rgba(20,36,58,.84);--rim:rgba(255,255,255,.20);--shadow:0 3px 10px rgba(0,0,0,.40),0 18px 40px -14px rgba(0,0,0,.62),inset 0 1px 0 var(--rim);background-image:radial-gradient(at 8% 6%,rgba(29,140,248,.38) 0px,transparent 46%),radial-gradient(at 92% 14%,rgba(0,196,180,.30) 0px,transparent 46%),radial-gradient(at 82% 84%,rgba(116,86,255,.26) 0px,transparent 50%)}
   .dark canvas{filter:invert(.90) hue-rotate(180deg)}
   header,footer,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   header,footer{background:var(--glass);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);padding:10px 12px;flex:none}
@@ -20,7 +20,10 @@
   button{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent);background:var(--accent-soft);min-height:38px;transition:transform 100ms ease,opacity 150ms ease}
   button:active{transform:scale(.97)}
   .primary{background:linear-gradient(180deg,var(--accent-2),var(--accent));color:#fff;box-shadow:0 6px 16px -6px rgba(27,94,117,.45)}button:disabled{opacity:.40;cursor:default}
-  .scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px}
+  .scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 14px 96px}
+  #shelfNav{position:fixed;left:12px;right:12px;max-width:696px;margin:0 auto;bottom:max(10px,env(safe-area-inset-bottom));z-index:4;background:var(--glass);backdrop-filter:blur(28px) saturate(210%);-webkit-backdrop-filter:blur(28px) saturate(210%);border:1px solid var(--edge);border-radius:999px;box-shadow:0 12px 32px -10px rgba(10,34,68,.24),inset 0 1px 0 var(--rim);padding:5px;display:flex;gap:2px;justify-content:space-between}
+  #shelfNav button{flex:1;min-width:0;min-height:48px;background:transparent;border:1px solid transparent;border-radius:999px;color:var(--dim);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;font-weight:600;padding:4px 2px;white-space:nowrap}
+  #shelfNav button.active{color:var(--accent);background:var(--glass-strong);border-color:var(--edge);box-shadow:0 4px 12px -4px rgba(10,36,72,.16),inset 0 1px 0 var(--rim)}
   .card{padding:15px;border:1px solid var(--edge);border-radius:20px;background:var(--paper);box-shadow:var(--shadow);margin:10px auto;overflow-wrap:anywhere;max-width:760px}
   small{display:block;color:var(--dim);font-size:12px;margin:4px 0}
   #reader{width:100%;min-width:0;overflow:hidden;flex:1;display:flex;flex-direction:column;min-height:0}
@@ -66,7 +69,14 @@
   <header><button id="back">‹ 返回</button><strong id="name">医学文库</strong><button id="fit" hidden>适宽</button><button id="night">夜读</button></header>
   <div id="shelf" class="scroll"><div class="row"><button class="primary" id="import">＋ 导入 PDF</button><button id="notes">知识摘录</button></div>
   <input type="file" accept="application/pdf" id="pick" hidden>
-  <input type="search" id="query" placeholder="搜索文献名称"><div id="list"></div></div>
+  <input type="search" id="query" placeholder="搜索文献名称"><div id="list"></div>
+  <nav id="shelfNav">
+    <button data-go="home"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>首页</span></button>
+    <button data-go="patients"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3.5"/><path d="M3 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><path d="M16 7.5a3 3 0 0 1 0 5.5"/><path d="M19 19c0-2.4-1.5-4.3-3.8-5"/></svg><span>患者</span></button>
+    <button class="active" data-go="library"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/><path d="M9 8h6M9 11.5h4"/></svg><span>医学文库</span></button>
+    <button data-go="ref"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14l-1.8 6.8a2 2 0 0 1-1.9 1.5H8.7a2 2 0 0 1-1.9-1.5Z"/><path d="M12 7v10M9 12h6"/><path d="M14 4l3 4"/></svg><span>药品检验</span></button>
+  </nav>
+  </div>
   <div id="reader" hidden>
   <div id="reflowBar" hidden><button id="rfMinus">A-</button><span id="reflowSize">17px</span><button id="rfPlus">A+</button><button id="rfExit" class="primary">原版排版</button></div>
   <div id="viewport"></div>
@@ -703,6 +713,14 @@
     node.dataset.pdfLinks=keys.join('|');refreshLinks()
   }}
   $('screen').addEventListener('keydown',e=>{if(e.key==='Escape')back()})
+  root.querySelectorAll('#shelfNav button').forEach(b=>{
+    b.onclick=()=>{
+      const tab=b.dataset.go
+      if(tab==='library')return
+      stop();screen.hidden=true;opened=false
+      if(window.DialysisGo)window.DialysisGo(tab)
+    }
+  })
   document.getElementById('pdfLibrary').onclick=safely(()=>enter())
   ready().then(refreshLinks).catch(()=>{})
 })()
