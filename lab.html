@@ -34,6 +34,10 @@ p,summary{color:#45616c;font-size:14px}input{font:inherit;min-width:0;max-width:
 <button class="primary" id="save" disabled>导出已核对数据</button></section>
 <section><details id="browse"><summary>检验项目与参考资料</summary><div id="catalog"></div></details></section>
 <script src="/clinical.js"></script>
+<script src="/labdata/catalog.js"></script>
+<script src="/labdata/converter.js"></script>
+<script src="/labdata/extra.js"></script>
+
 <script>
 document.getElementById('browse').ontoggle=function(){
  const pane=document.getElementById('catalog')

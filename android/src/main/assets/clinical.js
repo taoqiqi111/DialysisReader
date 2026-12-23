@@ -451,6 +451,7 @@ function explain(box,row,result){
    const p=document.createElement('p');p.textContent=refs[id].join(' · ');p.style.overflowWrap='anywhere';src.append(p)
  }
  box.append(src)
+ if(typeof ExtraLabs!=="undefined")ExtraLabs.attach(box,e,row)
 }
 return {find,entries,groups,refs,standard,notes,norm,assess,explain}
 })()
@@ -465,6 +466,8 @@ function clinicalIndex(root,links=false){
  const search=create(root,'input');search.type='search';search.placeholder='输入项目名称或代码，如 血钾、HGB'
  search.setAttribute('aria-label','搜索检验项目');search.autocomplete='off'
  const notice=create(root,'p','参考资料仅供核对，不能用于诊断或自行调整治疗。先确认标本、方法、单位及透析前后时点。健康成人区间不等于透析目标。')
+ const extras=typeof ExtraLabs!=='undefined'?ExtraLabs:null
+ if(extras)extras.setup(root)
  const result=create(root,'div')
  function source(parent,id){
    const [title,url]=LabNotes.refs[id]
@@ -474,7 +477,7 @@ function clinicalIndex(root,links=false){
  const render=()=>{
    result.replaceChildren()
    const q=LabNotes.norm(search.value)
-   let count=0
+   let count=extras?extras.catalog(result,q):0
    LabNotes.groups.forEach((group,i)=>{
      const items=LabNotes.entries.filter(e=>e.group===i&&e.keys.some(k=>k.includes(q)))
      if(!items.length)return
@@ -491,6 +494,7 @@ function clinicalIndex(root,links=false){
            create(p,'strong',k+'　')
            create(p,'span',v)
          }
+         if(extras)extras.attach(item,e)
          const d=create(item,'details');create(d,'summary','依据与来源')
          for(const id of new Set(e.ids))source(d,id)
        }
