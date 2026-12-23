@@ -53,11 +53,15 @@ article button{width:auto;padding:4px 10px;float:right}summary{color:#006859;pad
 <p>核对所有文字、单位、小数和箭头。缺失区间不推断。结果仅供转录，导出文件含敏感信息，请选手机本地目录。</p>
 <label><input type="checkbox" id="ok"> 已逐项对照原件核实</label>
 <button class="primary" id="save" disabled>导出已核对 JSON</button></section>
+<section><details id="medicines"></details></section>
 <section><details id="browse"><summary>检验项目与参考资料</summary><div id="catalog"></div></details></section>
 <script src="clinical.js"></script>
 <script src="labdata/catalog.js"></script>
 <script src="labdata/converter.js"></script>
 <script src="labdata/extra.js"></script>
+<script src="labdata/medlist.js"></script>
+<script src="labdata/medicines.js"></script>
+<script>Medicines.mount(document.getElementById("medicines"))</script>
 <script src="rules.js"></script><script src="layout.js"></script><script src="reader.js"></script><script src="review.js"></script>
 <script>
 document.getElementById('browse').ontoggle=function(){

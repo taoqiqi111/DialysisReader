@@ -60,7 +60,11 @@ public final class MainActivity extends Activity {
     private void message(String s){
         runOnUiThread(()->Toast.makeText(this,s,Toast.LENGTH_LONG).show());
     }
+    private final MedicineIndex medicines = new MedicineIndex();
     public class Bridge {
+        @JavascriptInterface public String medicineNames(String term){
+            return medicines.names(getAssets(), term);
+        }
         @JavascriptInterface public void choose(boolean camera){
             runOnUiThread(()->{
                 try{
@@ -156,6 +160,7 @@ public final class MainActivity extends Activity {
         });
     }
     @Override protected void onDestroy(){
+        medicines.close();
         worker.execute(()->{try{if(rapid!=null)rapid.close();}catch(Exception ignored){}});worker.shutdown();review.shutdownNow();ocr.close();web.destroy();super.onDestroy();
     }
 }

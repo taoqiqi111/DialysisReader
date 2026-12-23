@@ -445,6 +445,7 @@ function explain(box,row,result){
  put('strong',e.name+' · '+e.code)
  put('p',result.review?'数据待核对，以下仅为一般资料，不对本次结果归因。':'请先核实名称、标本、数值和单位。以下是可能因素，不构成诊断。')
  for(const [k,v] of notes(e))put('p',(k==='升高'?'↑ ':k==='降低'?'↓ ':'')+k+'　'+v)
+ if(typeof Medicines!=="undefined")Medicines.attach(box,e,row,result,title)
  const src=document.createElement('details')
  const label=document.createElement('summary');label.textContent='资料出处';src.append(label)
  for(const id of new Set(e.ids)){
@@ -453,7 +454,7 @@ function explain(box,row,result){
  box.append(src)
  if(typeof ExtraLabs!=="undefined")ExtraLabs.attach(box,e,row)
 }
-return {find,entries,groups,refs,standard,notes,norm,assess,explain}
+return {find,entries,groups,refs,standard,notes,norm,unitKey,assess,explain}
 })()
 
 // Use only text nodes in dynamic content. All notes and source titles are local.

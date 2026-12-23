@@ -5,7 +5,7 @@ const html=readFileSync(new URL('./index.html',import.meta.url))
 const lab=readFileSync(new URL('./lab.html',import.meta.url))
 const rules=readFileSync(new URL('./lab.mjs',import.meta.url))
 const clinical=readFileSync(new URL('./android/src/main/assets/clinical.js',import.meta.url))
-const supplements=new Map(['catalog','converter','extra'].map(name=>[
+const supplements=new Map(['catalog','converter','extra','medlist','medicines'].map(name=>[
   '/labdata/'+name+'.js',readFileSync(new URL('./android/src/main/assets/labdata/'+name+'.js',import.meta.url))
 ]))
 const origin='http://127.0.0.1:8765'
