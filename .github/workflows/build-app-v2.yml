@@ -8,6 +8,9 @@ on:
       - '.github/workflows/build-app-v2.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -32,9 +35,30 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 
+      - name: Prepare Release APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk DialysisReader-v1.0.0.apk
+
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: DialysisReader-App-APK
-          path: dialysis-app/app/build/outputs/apk/debug/app-debug.apk
+          path: dialysis-app/DialysisReader-v1.0.0.apk
           retention-days: 30
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: DialysisReader v1.0.0
+          body: |
+            ### 透析随访（DialysisReader）Android 版 v1.0.0
+
+            - 仿 Apple 风格精工界面（首页快捷工作台 + 药物库 + 复查提醒 + 透析临床计算器 + 患者列表与详情）
+            - 3×3 核心指标概览 + 多日期化验对比表 + 目标区间趋势折线图
+            - 化验单「编辑 / 保存」双态锁定，保存后点击结果直接展开异常原因
+            - 内置 12 种中国专家共识常见血管通路分类
+            - 自动适配浅色 / 深色模式及 Android 15 状态栏安全留白
+
+            直接点击下方 **`DialysisReader-v1.0.0.apk`** 下载安装即可（无需解压）。
+          files: dialysis-app/DialysisReader-v1.0.0.apk
+          make_latest: true
