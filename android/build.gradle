@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' version '8.7.3' }
 def ciRun = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
 def ksPath = System.getenv('ANDROID_KEYSTORE_PATH')
-def hasFixedKeystore = ksPath != null && file(ksPath).exists()
+def hasSecretKeystore = ksPath != null && file(ksPath).exists()
 android {
     namespace 'cn.dialysis.reader'
     compileSdk 35
@@ -13,21 +13,25 @@ android {
         versionName "0.1.${ciRun}"
     }
     signingConfigs {
-        if (hasFixedKeystore) {
-            persistent {
+        debug {
+            if (hasSecretKeystore) {
                 storeFile file(ksPath)
                 storeType 'PKCS12'
                 storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: ''
                 keyAlias System.getenv('ANDROID_KEY_ALIAS') ?: 'dialysis'
                 keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: (System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: '')
+            } else {
+                storeFile file('debug.keystore')
+                storeType 'PKCS12'
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
             }
         }
     }
     buildTypes {
         debug {
-            if (hasFixedKeystore) {
-                signingConfig signingConfigs.persistent
-            }
+            signingConfig signingConfigs.debug
         }
     }
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/reader')
