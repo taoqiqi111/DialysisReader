@@ -102,6 +102,7 @@ window.DialysisKB = (() => {
     alert.setAttribute('role','status')
     alert.style.whiteSpace='pre-line'
     const links=node(box,'div','')
+    const pdfLinks=node(box,'div','')
     const details=node(box,'details','')
     node(details,'summary','查阅原文与导入资料')
     const status=node(details,'div','')
@@ -152,6 +153,7 @@ window.DialysisKB = (() => {
     let lastRows=[]
     panels.set(id,{refresh(){this.update(lastRows)},update(rows){
       lastRows=rows
+      window.PdfLibrary?.link(pdfLinks,rows)
       const {notes,groups}=evaluate(rows)
       alert.style.color=notes.length?'#bd4141':'inherit'
       alert.textContent=notes.join('\n')||'未触发 Hb 复核规则，不代表其他指标正常。'

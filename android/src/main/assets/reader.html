@@ -1,90 +1,230 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' file:; img-src data:; style-src 'unsafe-inline'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; worker-src blob:; script-src 'wasm-unsafe-eval' 'self' 'unsafe-inline' file:; img-src data:; style-src 'unsafe-inline'; base-uri 'none'">
 <style>
-*{box-sizing:border-box}body{margin:0 auto;background:#eff5f4;color:#163b40;max-width:720px;padding:18px 12px;font:16px/1.6 sans-serif}
-h1{font-size:24px;margin:0}small,p{font-size:14px;color:#486568}section,article{padding:14px;margin:12px 0;border-radius:16px;background:white}
-button,select,input{font:inherit;color:inherit;border:1px solid #b2cbca;border-radius:9px;min-width:0;width:100%;padding:9px;background:white}
-button{border:none;background:#dcefeb;color:#006358;font-weight:bold}button:disabled{opacity:.45}.primary{color:white;background:#006859;margin-top:10px}
-.flex{display:flex;gap:6px;margin:10px 0}select{font-weight:bold}canvas,img{width:100%;display:block;margin:10px 0}canvas{max-height:46vh;object-fit:contain}
-label{display:block;font-size:14px}input{font-size:16px}input[type=checkbox]{width:auto}input[type=range]{padding:0;accent-color:#006859}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}strong{color:#006859}.red{color:#b00024;font-weight:bold;background:#fff1f3}.warn,#msg{color:#995300}
-article button{width:auto;padding:4px 10px;float:right}summary{color:#006859;padding:8px 0}#status{position:sticky;top:0;background:#eff5f4;padding:6px}
+*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#ECF2F5;--surface:#FFFFFF;--surface-2:#F4F8FA;--surface-3:#E6EFF3;
+  --ink:#12242E;--ink-2:#4A6270;--ink-3:#7A919E;
+  --border:rgba(18,36,46,.09);--sep:rgba(18,36,46,.07);--rim:rgba(255,255,255,.92);
+  --accent:#1B5E75;--accent-2:#247894;--accent-soft:rgba(27,94,117,.10);
+  --teal:#0F766E;--teal-soft:rgba(15,118,110,.11);
+  --ok:#157A4F;--ok-bg:#EDF9F2;--ok-bd:rgba(21,122,79,.20);
+  --warn:#B2560A;--warn-bg:#FFF6EB;--warn-bd:rgba(178,86,10,.22);
+  --high:#BD2E2E;--high-bg:#FEF1F1;--high-bd:rgba(189,46,46,.20);
+  --glass:rgba(242,247,250,.86);
+  --shadow:0 1px 2px rgba(18,36,46,.05),0 8px 24px -10px rgba(18,36,46,.08),inset 0 1px 0 var(--rim);
+  --hero:linear-gradient(135deg,#16495C 0%,#1F6880 55%,#165B5E 100%);
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#0B1216;--surface:#131E24;--surface-2:#1A2830;--surface-3:#22333D;
+  --ink:#EDF4F7;--ink-2:#9BB0BC;--ink-3:#69808E;
+  --border:rgba(255,255,255,.08);--sep:rgba(255,255,255,.06);--rim:rgba(255,255,255,.08);
+  --accent:#38A3C7;--accent-2:#4DB8DB;--accent-soft:rgba(56,163,199,.16);
+  --teal:#2DD4BF;--teal-soft:rgba(45,212,191,.14);
+  --ok:#4ADE80;--ok-bg:rgba(74,222,128,.10);--ok-bd:rgba(74,222,128,.24);
+  --warn:#FBBF24;--warn-bg:rgba(251,191,36,.10);--warn-bd:rgba(251,191,36,.24);
+  --high:#F87171;--high-bg:rgba(248,113,113,.11);--high-bd:rgba(248,113,113,.25);
+  --glass:rgba(15,24,29,.86);
+  --shadow:0 1px 2px rgba(0,0,0,.35),0 10px 26px -12px rgba(0,0,0,.5),inset 0 1px 0 var(--rim);
+  --hero:linear-gradient(135deg,#123645 0%,#194E61 55%,#124447 100%);
+}}
+html,body{margin:0;padding:0;min-height:100%;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans SC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{max-width:720px;margin:0 auto;padding:14px 14px 92px}
+small,p{font-size:13px;color:var(--ink-2);margin:6px 0}
+section,article{padding:15px;margin:12px 0;border-radius:22px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow)}
+button,select,input{font:inherit;color:var(--ink);border:1px solid var(--border);border-radius:12px;min-width:0;width:100%;padding:10px 12px;background:var(--surface-2);outline:none}
+input:focus,select:focus{border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px var(--accent-soft)}
+button{border:none;background:var(--accent-soft);color:var(--accent);font-weight:600;cursor:pointer;transition:transform 100ms ease,opacity 150ms ease}
+button:active{transform:scale(.97)}button:disabled{opacity:.42;cursor:default}
+.primary{color:#fff;background:linear-gradient(180deg,var(--accent-2),var(--accent));box-shadow:0 8px 18px -6px rgba(27,94,117,.4);margin-top:10px}
+.flex{display:flex;gap:8px;margin:10px 0}.between{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.num{font-variant-numeric:tabular-nums}.hidden,[hidden]{display:none!important}
+select{font-weight:600}canvas,img{width:100%;display:block;margin:10px 0;border-radius:14px}canvas{max-height:46vh;object-fit:contain}
+label{display:block;font-size:13px;color:var(--ink-2);margin:6px 0}input[type=checkbox]{width:auto;vertical-align:middle;margin-right:6px}
+input[type=range]{padding:0;accent-color:var(--accent)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}strong{color:var(--ink)}
+.red{color:var(--high)!important;font-weight:700;background:var(--high-bg)!important;border-color:var(--high-bd)!important}
+.warn,#msg{color:var(--warn)}
+article button{width:auto;padding:5px 11px;float:right;border-radius:99px;font-size:12px}
+summary{color:var(--accent);padding:6px 0;font-weight:600;cursor:pointer}
+#status{position:sticky;top:0;z-index:10;background:var(--glass);backdrop-filter:blur(16px);padding:8px 12px;border-radius:14px;font-size:13px;font-weight:600;margin:8px 0}
+/* Apple Hero + 3x2 Dock */
+.hero{background:var(--hero);color:#fff;border-radius:24px;padding:18px;box-shadow:0 14px 30px -10px rgba(18,36,46,.28);margin-bottom:14px}
+.hero-btn{width:auto;padding:7px 14px;border-radius:99px;font-size:12px;color:#fff;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.26)}
+.hero-foot{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.16);font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dock{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 8px;padding:16px 8px}
+.dock-item{background:transparent;color:var(--ink);padding:4px;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;font-weight:600}
+.dock-ico{width:46px;height:46px;border-radius:15px;display:flex;align-items:center;justify-content:center}
+/* Bottom Glass Tab Bar */
+.bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--glass);backdrop-filter:blur(20px) saturate(180%);border-top:1px solid var(--sep);padding:6px 12px calc(6px + env(safe-area-inset-bottom));display:flex;justify-content:space-around}
+.tab-btn{width:auto;min-width:74px;min-height:44px;background:transparent;color:var(--ink-3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;padding:4px 10px}
+.tab-btn.active{color:var(--accent)}
+/* Modals & Sheets */
+#sheet,#panel,.ws-modal{position:fixed;inset:0;overflow:auto;background:var(--bg);padding:14px 14px 32px;z-index:40}
+#sheet select,#sheet input:not([type=checkbox]),#panel input{margin:5px 0 10px}
+#sheet canvas,#area{max-height:none;touch-action:none;border:1px solid var(--border)}
+#sample{border:2px solid var(--accent);touch-action:none;max-height:none}
+#sheet p,#panel strong{overflow-wrap:anywhere}#sheet .red{display:block;padding:4px 8px;border-radius:8px}
+.list-row{padding:12px 0;border-bottom:1px solid var(--sep);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.list-row:last-child{border-bottom:0}
+.pill{width:auto;padding:5px 12px;border-radius:99px;font-size:12px}
+.core-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.metric-tile{border-radius:14px;padding:10px;text-align:left;background:var(--surface-2);border:1px solid var(--border);color:var(--ink)}
 </style>
-<h1>透析随访　<small>本机 / 云端 AI</small></h1>
-<section><select id="mode"></select>
-<div class="flex"><button id="camera">拍照</button><button id="pick">相册</button><button id="rotate" disabled>旋转 90°</button><button id="reset">清空</button></div>
-<small>选择版式，框住数据行，排除标题和页脚。长图可在云端模式中同时识别上下两单。</small>
-<canvas id="preview" width="1" height="1" style="display:none"></canvas>
-<details><summary>调整识别区域和列分隔线</summary><div id="controls"></div></details>
-<label id="numberLine"><input type="checkbox" id="number"> 原单有连续数字序号</label>
-<button class="primary" id="scan" disabled>开始本机识别</button>
-<button id="openSheet" disabled>云端 AI 识别整单</button>
-<button id="returnSheet" hidden>查看本次 AI 草稿</button>
-<style>
-#sheet{position:fixed;inset:0;overflow:auto;background:#eff5f4;padding:12px;z-index:5}
-#sheet select,#sheet input:not([type=checkbox]){margin:5px 0 12px}
-#sheet canvas{max-height:none;touch-action:none;border:1px solid #9bbbb9}
-#sheet p{overflow-wrap:anywhere}
-#sheet .red{display:block}#sheet summary{font-size:15px}
-</style>
+
+<!-- ==================== VIEW 1: 首页工作台 ==================== -->
+<div id="viewHome">
+  <div class="hero">
+    <div class="between" style="align-items:flex-start">
+      <div>
+        <div style="font-size:12px;opacity:.82">透析随访 · 完整版工作台</div>
+        <div style="font-size:20px;font-weight:700;margin-top:2px">今天有 <span id="wsDueCount" class="num">0</span> 项复查待办</div>
+      </div>
+      <button class="hero-btn" id="wsNewArchiveTop">＋ 新建档案</button>
+    </div>
+    <div class="hero-foot">
+      <span id="wsHeroFocus" style="opacity:.88;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">本机 ML Kit / RapidOCR + 云端视觉 AI + 127 种药典已就绪</span>
+      <button class="hero-btn" style="padding:4px 10px" id="wsGoScanQuick">去识别 ›</button>
+    </div>
+  </div>
+
+  <button id="pdfLibrary" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 18px;border-radius:16px;background:var(--surface);color:var(--accent);border:1px solid #91b4c455;margin:12px 0;font-size:15px;font-weight:650">医学文库<span style="font-size:13px;font-weight:400">PDF 阅读与摘录　›</span></button><section class="dock">
+    <button class="dock-item" id="wsDockCam">
+      <span class="dock-ico" style="background:var(--accent-soft);color:var(--accent)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+      <span>拍照识别</span>
+    </button>
+    <button class="dock-item" id="wsDockPick">
+      <span class="dock-ico" style="background:var(--teal-soft);color:var(--teal)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10.5" r="1.5"/><path d="m21 15-4.5-4.5L7 19"/></svg></span>
+      <span>相册导入</span>
+    </button>
+    <button class="dock-item" id="wsDockDrugs">
+      <span class="dock-ico" style="background:var(--warn-bg);color:var(--warn)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14l-1.8 6.8a2 2 0 0 1-1.9 1.5H8.7a2 2 0 0 1-1.9-1.5Z"/><path d="M12 7v10M9 12h6"/><path d="M14 4l3 4"/></svg></span>
+      <span>药品手册</span>
+    </button>
+    <button class="dock-item" id="wsDockRem">
+      <span class="dock-ico" style="background:var(--teal-soft);color:var(--teal)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M9 15l2 2 4-4"/></svg></span>
+      <span>复查提醒</span>
+    </button>
+    <button class="dock-item" id="wsDockCalc">
+      <span class="dock-ico" style="background:var(--accent-soft);color:var(--accent)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg></span>
+      <span>临床计算器</span>
+    </button>
+    <button class="dock-item" id="wsDockNew">
+      <span class="dock-ico" style="background:var(--ok-bg);color:var(--ok)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9.5" cy="8" r="3.5"/><path d="M3.5 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><path d="M19 8v6M16 11h6"/></svg></span>
+      <span>新建档案</span>
+    </button>
+  </section>
+
+  <section>
+    <div class="between" style="margin-bottom:6px"><strong>复查待办</strong><button class="pill" id="wsAddRemBtn">＋ 新增提醒</button></div>
+    <div id="wsReminderList"></div>
+  </section>
+
+  <section><details id="medicines"></details></section>
+  <section><details id="browse"><summary>检验项目与参考资料（84 项）</summary><div id="catalog"></div></details></section>
+</div>
+
+<!-- ==================== VIEW 2: 识别与核对（完整原引擎） ==================== -->
+<div id="viewScan" hidden>
+  <section>
+    <div class="between" style="margin-bottom:8px"><strong>单据版式与图片导入</strong></div>
+    <select id="mode"></select>
+    <div class="flex"><button id="camera">拍照</button><button id="pick">相册</button><button id="rotate" disabled>旋转 90°</button><button id="reset">清空</button></div>
+    <small>选择版式，框住数据行，排除标题和页脚。长图可在云端模式中同时识别上下两单。</small>
+    <canvas id="preview" width="1" height="1" style="display:none"></canvas>
+    <details><summary>调整识别区域和列分隔线</summary><div id="controls"></div></details>
+    <label id="numberLine"><input type="checkbox" id="number"> 原单有连续数字序号</label>
+    <button class="primary" id="scan" disabled>开始本机识别（ML Kit）</button>
+    <button id="openSheet" disabled style="margin-top:8px">云端 AI 识别整单</button>
+    <button id="returnSheet" hidden style="margin-top:8px">查看本次 AI 草稿</button>
+    <div id="msg" role="status"></div>
+  </section>
+  <div id="kb"></div><div id="status"></div>
+  <div id="rows"></div>
+  <section>
+    <div id="labExtras">
+      <div class="flex"><button id="add">＋ 补录化验项目</button><button id="sort">按序号排序</button></div>
+      <label>对照原件填写实际总项数<input id="total" type="number" min="1" placeholder="请独立核对末行"></label>
+    </div>
+    <label><input type="checkbox" id="ok"> 已核对完成，允许导出</label>
+    <div class="flex">
+      <button class="primary" id="save" disabled style="margin-top:0">导出 JSON</button>
+      <button id="wsSyncToPatient" style="margin-top:0">同步到患者档案</button>
+    </div>
+  </section>
+</div>
+
+<!-- ==================== VIEW 3: 患者档案 ==================== -->
+<div id="viewPatients" hidden>
+  <section>
+    <div class="flex" style="margin:0 0 10px">
+      <input id="wsPatientSearch" type="search" placeholder="搜索姓名、通路、型号或频率">
+      <button id="wsNewArchiveBtn" class="pill" style="background:var(--accent);color:#fff;flex-shrink:0">＋ 新建档案</button>
+    </div>
+    <div id="wsPatientList"></div>
+  </section>
+  <section id="wsPatientDetail" hidden></section>
+</div>
+
+<!-- ==================== OVERLAY: 整单云端 AI ==================== -->
 <div id="sheet" hidden>
-<button id="closeSheet">‹ 返回 · 清除本次云端草稿</button>
-<section><strong id="sheetTitle"></strong>
-<label id="demoLine"><input id="demoHead" type="checkbox"> 同时发送虚拟表头（仅限虚拟数据）</label>
-<label id="pairLine"><input id="bothSheets" type="checkbox"> 同时识别长图上下两份化验单</label>
-<p id="sheetHint"></p>
-<p>下方仅显示将发送的选区。拖动涂黑敏感信息；范围不准请返回调整。切换选项或恢复裁片会清除遮挡。</p>
-<div id="sheetCrops"></div>
-<button id="restoreSheet">恢复裁片</button></section>
-<section><strong>选择视觉模型</strong>
-<label>服务商<select id="sheetService"></select></label>
-<label>HTTPS 接口<input id="sheetUrl" type="url" autocomplete="off" placeholder="https://…/v1/chat/completions"></label>
-<label>模型 ID（可修改）<input id="sheetModel" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-<label>API Key<input type="password" id="sheetKey" autocomplete="off" placeholder="仅本次使用"></label>
-<p>手机直接请求所选服务商。服务商可能保存请求或计费。请核实网址和用量。</p>
-<label><input type="checkbox" id="sheetConsent"> 已逐张核实裁片为虚拟或脱敏数据，同意本次发送</label>
-<button id="sheetSend" class="primary" disabled>确认发送并识别</button>
-<p id="sheetNotice" role="status"></p></section>
-<div id="sheetDraft"></div>
+  <button id="closeSheet" style="margin-bottom:8px">‹ 返回核对页</button>
+  <section>
+    <strong id="sheetTitle"></strong>
+    <label id="demoLine"><input id="demoHead" type="checkbox"> 同时发送表头（4 项基本信息一并识别）</label>
+    <label id="pairLine"><input id="bothSheets" type="checkbox"> 同时识别长图上下两份化验单</label>
+    <p id="sheetHint"></p>
+    <div id="sheetCrops"></div>
+    <button id="restoreSheet" style="margin-top:6px">恢复裁片</button>
+  </section>
+  <section>
+    <strong>选择视觉模型（自动记住配置）</strong>
+    <label>服务商<select id="sheetService"></select></label>
+    <label>HTTPS 接口<input id="sheetUrl" type="url" autocomplete="off" placeholder="https://…/v1/chat/completions"></label>
+    <label>模型 ID（可修改）<input id="sheetModel" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <label>API Key<input type="password" id="sheetKey" autocomplete="off" placeholder="自动保存在本机，免重复输入"></label>
+    <label><input type="checkbox" id="sheetConsent"> 确认发送本次识别</label>
+    <button id="sheetSend" class="primary" disabled>开始云端识别</button>
+    <p id="sheetNotice" role="status"></p>
+  </section>
+  <div id="sheetDraft"></div>
 </div>
-<div id="msg" role="status"></div></section>
-<div id="kb"></div><script src="knowledge-pack.js"></script><script src="trace.js"></script><script src="knowledge.js"></script><script>DialysisKB.mount("kb")</script>
-<div id="status"></div><div id="rows"></div>
-<style>
-#panel{position:fixed;inset:0;overflow:auto;background:#f3f7f7;padding:12px;z-index:4}
-#area{touch-action:none;max-height:none}#sample{border:2px solid #08695d}
-#panel button{margin:6px 0}#panel strong{overflow-wrap:anywhere}#panel input{margin:5px 0}
-</style>
+
+<!-- ==================== OVERLAY: RapidOCR / 单格复核 ==================== -->
 <div id="panel" hidden>
-<button id="closeReview">返回核对表</button>
-<section><strong id="which"></strong>
-<p>在图片上拖动框选单格。可重新框选，或在下方预览上拖动涂黑并遮挡身份信息。</p>
-<select id="field"></select>
-<canvas id="area"></canvas>
-<button id="local">RapidOCR 本地重读</button>
-<h3>仅使用下面这张裁图</h3>
-<canvas id="sample" style="touch-action:none;max-height:none;display:none"></canvas>
-<small>在裁图上拖动涂黑敏感文字。需恢复时重新框选。不得发送可识别个人身份的图片。</small>
-<details id="remote"><summary>可选 · 云端 AI 复核</summary>
-<p>仅支持兼容 Chat Completions 的视觉模型。请使用获准的服务，服务商可能保存请求或收取费用。密钥只用于当前页面，关闭时清空。</p>
-<label>完整 HTTPS 接口（不可含参数）<input id="endpoint" placeholder="https://服务地址/v1/chat/completions" type="url" autocomplete="off"></label>
-<label>视觉模型 ID<input id="model" autocomplete="off"></label>
-<label>API Key<input id="secret" type="password" autocomplete="off"></label>
-<label><input type="checkbox" id="consent"> 此图已脱敏，已核实发送权限和服务地址</label>
-<button id="send">确认本次云端复核…</button>
-</details>
-<p id="notice" role="status"></p>
-<strong id="suggestion"></strong>
-<button id="apply" class="primary" disabled>采用候选值并重新核对</button></section>
+  <button id="closeReview" style="margin-bottom:8px">‹ 返回核对表</button>
+  <section>
+    <strong id="which"></strong>
+    <p>在图片上拖动框选单格，点「RapidOCR 本地重读」或展开云端 AI 复核。</p>
+    <select id="field"></select>
+    <canvas id="area"></canvas>
+    <button id="local" class="primary">RapidOCR 本地重读（PP-OCRv4 离线）</button>
+    <canvas id="sample" style="display:none"></canvas>
+    <details id="remote" style="margin-top:10px"><summary>可选 · 云端 AI 单格复核</summary>
+      <label>HTTPS 接口<input id="endpoint" placeholder="https://服务地址/v1/chat/completions" type="url" autocomplete="off"></label>
+      <label>视觉模型 ID<input id="model" autocomplete="off"></label>
+      <label>API Key<input id="secret" type="password" autocomplete="off"></label>
+      <label><input type="checkbox" id="consent"> 确认发送单格复核</label>
+      <button id="send">发送云端复核</button>
+    </details>
+    <p id="notice" role="status"></p>
+    <strong id="suggestion"></strong>
+    <button id="apply" class="primary" disabled>采用候选值并重新核对</button>
+  </section>
 </div>
-<section><div id="labExtras"><div class="flex"><button id="add">＋ 补录化验项目</button><button id="sort">按序号排序</button></div>
-<label>对照原件填写实际总项数<input id="total" type="number" min="1" placeholder="请独立核对末行"></label></div>
-<p>核对所有文字、单位、小数和箭头。缺失区间不推断。结果仅供转录，导出文件含敏感信息，请选手机本地目录。</p>
-<label><input type="checkbox" id="ok"> 已逐项对照原件核实</label>
-<button class="primary" id="save" disabled>导出已核对 JSON</button></section>
-<section><details id="medicines"></details></section>
-<section><details id="browse"><summary>检验项目与参考资料</summary><div id="catalog"></div></details></section>
+
+<!-- ==================== OVERLAY: 新建/编辑档案 & 提醒 & 计算器 ==================== -->
+<div id="wsModal" class="ws-modal" hidden></div>
+
+<!-- ==================== BOTTOM 3-TAB GLASS NAV ==================== -->
+<nav class="bottom-bar">
+  <button class="tab-btn active" id="tabHome"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>首页</span></button>
+  <button class="tab-btn" id="tabScan"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 7V5a2 2 0 0 1 2-2h2M16 3h2a2 2 0 0 1 2 2v2M20 17v2a2 2 0 0 1-2 2h-2M8 21H6a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>识别核对</span></button>
+  <button class="tab-btn" id="tabPatients"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3.5"/><path d="M3 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><path d="M16 7.5a3 3 0 0 1 0 5.5"/><path d="M19 19c0-2.4-1.5-4.3-3.8-5"/></svg><span>患者</span></button>
+</nav>
+
+<script src="knowledge-pack.js"></script><script src="trace.js"></script><script src="pdf.js"></script><script src="knowledge.js"></script><script>DialysisKB.mount("kb")</script>
 <script src="clinical.js"></script>
 <script src="labdata/catalog.js"></script>
 <script src="labdata/converter.js"></script>
@@ -92,7 +232,7 @@ article button{width:auto;padding:4px 10px;float:right}summary{color:#006859;pad
 <script src="labdata/medlist.js"></script>
 <script src="labdata/medicines.js"></script>
 <script>Medicines.mount(document.getElementById("medicines"))</script>
-<script src="rules.js"></script><script src="layout.js"></script><script src="reader.js"></script><script src="review.js"></script><script src="sheet.js"></script>
+<script src="rules.js"></script><script src="layout.js"></script><script src="reader.js"></script><script src="review.js"></script><script src="sheet.js"></script><script src="workspace.js"></script>
 <script>
 document.getElementById('browse').ontoggle=function(){
  const pane=document.getElementById('catalog')

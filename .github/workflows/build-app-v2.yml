@@ -38,7 +38,7 @@ jobs:
           node ../knowledge/test.mjs
           gradle assembleDebug --no-daemon
           unzip -Z1 app/build/outputs/apk/debug/app-debug.apk > listing.txt
-          for file in trace.js knowledge.js knowledge-pack.js trace-licenses.txt; do grep -Fx "assets/$file" listing.txt; done
+          for file in pdf.js pdf-engine.js pdf-notices.txt trace.js knowledge.js knowledge-pack.js trace-licenses.txt; do grep -Fx "assets/$file" listing.txt; done
 
       - name: Prepare Release APK
         run: cp app/build/outputs/apk/debug/app-debug.apk DialysisReader-v1.0.0.apk

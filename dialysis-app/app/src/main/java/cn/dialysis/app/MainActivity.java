@@ -89,8 +89,9 @@ public class MainActivity extends AppCompatActivity {
                 Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 boolean kb = java.util.Arrays.asList(params.getAcceptTypes()).contains("application/json");
-                intent.setType(kb ? "application/json" : "image/*");
-                fileChooserLauncher.launch(Intent.createChooser(intent, kb ? "导入私有资料包" : "选择化验单照片"));
+                boolean pdf = java.util.Arrays.asList(params.getAcceptTypes()).contains("application/pdf");
+                intent.setType(pdf ? "application/pdf" : kb ? "application/json" : "image/*");
+                fileChooserLauncher.launch(Intent.createChooser(intent, pdf ? "导入 PDF" : kb ? "导入私有资料包" : "选择化验单照片"));
                 return true;
             }
         });

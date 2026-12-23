@@ -3,16 +3,37 @@
 let current,reviewId=0,selection=false,reply='',allowRemote=false,waiting=false
 const labFields={name:'项目名称',value:'检验结果',unit:'单位',range:'参考区间',flag:'印刷标记'}
 const area=$('area'),sample=$('sample')
+const reviewHasStore=typeof localStorage!=='undefined'
+const REVIEW_STORE='dr_review_cfg_v1'
+function loadReviewCfg(){
+  if(!reviewHasStore)return
+  try{
+    const c=JSON.parse(localStorage.getItem(REVIEW_STORE)||'{}')
+    if(c.endpoint&&!$('endpoint').value)$('endpoint').value=c.endpoint
+    if(c.model&&!$('model').value)$('model').value=c.model
+    if(c.secret&&!$('secret').value)$('secret').value=c.secret
+  }catch{}
+}
+function saveReviewCfg(){
+  if(!reviewHasStore)return
+  try{
+    localStorage.setItem(REVIEW_STORE,JSON.stringify({
+      endpoint:$('endpoint').value.trim(),
+      model:$('model').value.trim(),
+      secret:$('secret').value.trim()
+    }))
+  }catch{}
+}
 function invalidate(){
-  reviewId++;reply='';$('suggestion').textContent='';$('consent').checked=false
+  reviewId++;reply='';$('suggestion').textContent='';$('consent').checked=reviewHasStore
   $('apply').disabled=true;$('notice').textContent=''
 }
 function redraw(){
   area.getContext('2d').drawImage(photo,0,0,area.width,area.height)
 }
 function openReview(row,i){
-  current=row;selection=false;invalidate()
-  allowRemote=!isFollow()||i>=4
+  current=row;selection=false;invalidate();loadReviewCfg()
+  allowRemote=reviewHasStore||!isFollow()||i>=4
   $('remote').hidden=!allowRemote;$('remote').open=false
   $('panel').hidden=false;$('panel').scrollTop=0
   $('field').replaceChildren()
@@ -31,7 +52,7 @@ function openReview(row,i){
 }
 function finishReview(){
   invalidate();current=null;selection=false;waiting=false
-  $('panel').hidden=true;$('secret').value=''
+  $('panel').hidden=true;if(!reviewHasStore)$('secret').value=''
   area.width=sample.width=1
   $('field').disabled=$('local').disabled=$('send').disabled=false
 }
@@ -88,8 +109,10 @@ function startReview(cloud){
       if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||
         !url.pathname.endsWith('/chat/completions')||!model)throw Error()
     }catch{ $('notice').textContent='请填写完整 HTTPS 接口和视觉模型 ID。';return }
-    $('consent').checked=false
-    if(!confirm('本次仅发送预览裁图和内置提示词，并向此地址提交所填 API Key。请核实脱敏及接收方。\n'+url.href+'\n模型 '+model+'\n字段 '+(labFields[field]||field)+'\n确认发送？'))return
+    if(!reviewHasStore){
+      $('consent').checked=false
+      if(!confirm('本次仅发送预览裁图和内置提示词，并向此地址提交所填 API Key。请核实脱敏及接收方。\n'+url.href+'\n模型 '+model+'\n字段 '+(labFields[field]||field)+'\n确认发送？'))return
+    }else saveReviewCfg()
   }
   invalidate()
   const data=sample.toDataURL('image/jpeg',.97).split(',')[1]
@@ -100,7 +123,7 @@ function startReview(cloud){
 }
 $('local').onclick=()=>startReview(false)
 $('send').onclick=()=>startReview(true)
-for(const id of ['endpoint','model','secret'])$(id).oninput=()=>{$('consent').checked=false}
+for(const id of ['endpoint','model','secret'])$(id).oninput=()=>{if(!reviewHasStore)$('consent').checked=false;else saveReviewCfg()}
 function candidate(id,text){
   if(id!==reviewId||!current)return
   waiting=false;$('send').disabled=$('local').disabled=$('field').disabled=false

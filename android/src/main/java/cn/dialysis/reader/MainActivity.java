@@ -2,13 +2,17 @@ package cn.dialysis.reader;
 
 import android.app.Activity;
 import android.content.*;
+import android.content.res.Configuration;
 import android.graphics.*;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.util.Base64;
-import android.view.WindowManager;
+import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.*;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 import androidx.core.content.FileProvider;
 import com.google.mlkit.vision.common.InputImage;
@@ -37,18 +41,47 @@ public final class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        boolean isNight = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        int bgColor = Color.parseColor(isNight ? "#0B1216" : "#ECF2F5");
+        getWindow().setStatusBarColor(bgColor);
+        getWindow().setNavigationBarColor(bgColor);
+        if (!isNight && Build.VERSION.SDK_INT >= 23) {
+            View decor = getWindow().getDecorView();
+            decor.setSystemUiVisibility(decor.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        }
         photo=new File(getCacheDir(),"capture/current.jpg");
         photo.getParentFile().mkdirs();
         if(state==null)photo.delete();
         ocr=TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build());
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(bgColor);
         web=new WebView(this);
-        setContentView(web);
+        web.setBackgroundColor(bgColor);
+        root.addView(web, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                Insets bars = insets.getInsets(
+                        WindowInsets.Type.systemBars()
+                                | WindowInsets.Type.displayCutout()
+                                | WindowInsets.Type.ime());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return WindowInsets.CONSUMED;
+            } else {
+                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                return insets.consumeSystemWindowInsets();
+            }
+        });
         web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setDatabaseEnabled(true);
         web.getSettings().setBlockNetworkLoads(true);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setAllowFileAccess(false);
-        web.getSettings().setDomStorageEnabled(true);
         web.addJavascriptInterface(new cn.dialysis.kb.RagSearch(this),"RagSearch");
         web.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params){
@@ -56,7 +89,7 @@ public final class MainActivity extends Activity {
                 kitCallback=cb;
                 try {
                     startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                        .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json"), 71);
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType(java.util.Arrays.asList(params.getAcceptTypes()).contains("application/pdf") ? "application/pdf" : "application/json"), 71);
                 } catch(ActivityNotFoundException e) { kitCallback=null; return false; }
                 return true;
             }
@@ -66,6 +99,11 @@ public final class MainActivity extends Activity {
         });
         web.addJavascriptInterface(new Bridge(),"Device");
         web.loadUrl("file:///android_asset/reader.html");
+    }
+    @Override public void onBackPressed(){
+        web.evaluateJavascript("!!(window.PdfLibrary && PdfLibrary.back())", result -> {
+            if(!"true".equals(result)) MainActivity.super.onBackPressed();
+        });
     }
     private void js(String code){
         runOnUiThread(()->{if(!isDestroyed())web.evaluateJavascript(code,null);});

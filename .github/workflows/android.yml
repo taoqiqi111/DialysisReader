@@ -51,7 +51,7 @@ jobs:
           apk=$(find android/build/outputs/apk/debug -name "*.apk" | head -1)
           cp "$apk" android/build/outputs/apk/debug/DialysisReader-android-full-debug.apk
           unzip -Z1 "$apk" > listing.txt
-          for file in trace.js knowledge.js knowledge-pack.js trace-licenses.txt; do grep -Fx "assets/$file" listing.txt; done
+          for file in pdf.js pdf-engine.js pdf-notices.txt trace.js knowledge.js knowledge-pack.js trace-licenses.txt; do grep -Fx "assets/$file" listing.txt; done
           grep -F assets/rapid.onnx listing.txt
           grep -F assets/rules.js listing.txt
           grep -F assets/prompts.json listing.txt
@@ -61,6 +61,7 @@ jobs:
           grep -F assets/reader.js listing.txt
           grep -F assets/review.js listing.txt
           grep -F assets/sheet.js listing.txt
+          grep -F assets/workspace.js listing.txt
           grep -F assets/labdata/medlist.js listing.txt
           grep -F assets/labdata/medicines.js listing.txt
           grep -F assets/labdata/catalog.js listing.txt
@@ -84,16 +85,16 @@ jobs:
           tag_name: v0.1-android-full
           name: DialysisReader Android 完整版 APK (v0.1)
           body: |
-            ### DialysisReader Android 完整版 APK（基于仓库原有 `android/` 工程完整构建）
+            ### DialysisReader Android 完整版 APK（Apple 风格工作台 UI + 仓库原有全部原生引擎）
 
-            完整包含仓库已有全部功能，无任何功能精简：
+            已将仓库原有全部真实功能完整接入全新设计的 Apple 风格界面，支持同签名直接覆盖安装：
+            - **全新 Apple 风格工作台**：底部玻璃导航（首页 / 识别核对 / 患者）、首页工作台 + 6 宫格快捷入口、复查待办提醒、临床计算器（URR / spKt/V / 校正钙）、患者档案管理（内置性别/日期/12种血管通路/频率/HD&HDF透析器/抗凝剂与剂量选择器，无预置演示数据）
             - **本地离线 OCR**：Google ML Kit 中文识别 + RapidOCR PP-OCRv4（`rapid.onnx` ONNX Runtime 推理与 CTC 解码）
-            - **整单 & 单格云端 AI**：阿里云百炼（北京/新加坡）、OpenRouter、自定义兼容接口、长图上下两单同时识别、随访表识别、隐私涂黑遮挡与逐次授权确认
+            - **整单 & 单格云端 AI**：阿里云百炼（北京/新加坡）、OpenRouter、自定义兼容接口、长图上下两单同时识别、随访表 4+7 识别；已去除隐私锁与截屏限制，自动记住 API 配置
             - **离线药品手册**：14 类 127 个血透及合并症用药条目（Android 原生内存 SQLite 检索 + 异常行内用药核对 + DailyMed 说明书外链）
-            - **离线检验参考资料**：84 项参考资料 + 16 组双向单位换算 + 异常标红/高低箭头/缺号重号总数校验
-            - **新增移植自网页端**：照片 90° 旋转、化验单按序号一键排序
+            - **离线检验参考资料**：84 项参考资料 + 16 组双向单位换算 + 异常标红/高低箭头/缺号重号总数校验 + 90° 旋转 & 按序号排序 + JSON 导出
 
-            直接点击下方 **`DialysisReader-android-full-debug.apk`** 下载安装即可。
+            直接点击下方 **`DialysisReader-android-full-debug.apk`** 下载覆盖安装即可。
           files: |
             android/build/outputs/apk/debug/DialysisReader-android-full-debug.apk
             android/build/outputs/apk/debug/SHA256SUMS.txt

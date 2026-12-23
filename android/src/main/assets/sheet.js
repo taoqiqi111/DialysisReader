@@ -24,20 +24,37 @@ const FormReader=(()=>{
    for(const c of crops)c.style.pointerEvents=v?'none':'auto'
    resetConsent()
  }
+ const hasStore=typeof localStorage!=='undefined'
+ const CFG_KEY='dialysis_cloud_cfg_v1'
+ function loadCfg(){
+   if(!hasStore)return
+   try{
+     const c=JSON.parse(localStorage.getItem(CFG_KEY)||'{}')
+     if(c.service!==undefined){service.value=String(c.service);configure()}
+     if(c.url&&!url.readOnly)url.value=c.url
+     if(c.model)model.value=c.model
+     if(c.key)key.value=c.key
+   }catch{}
+ }
+ function saveCfg(){
+   if(!hasStore)return
+   try{localStorage.setItem(CFG_KEY,JSON.stringify({service:service.value,url:url.value.trim(),model:model.value.trim(),key:key.value.trim()}))}catch{}
+ }
  function close(){
    serial++;clearTimeout(timer);setActive(false)
-   key.value='';pane.hidden=true;msg('')
+   if(!hasStore)key.value=''
+   pane.hidden=true;msg('')
    $('demoHead').checked=$('bothSheets').checked=false
    crops=[];targets=[];$('sheetCrops').replaceChildren();draft.replaceChildren();$('returnSheet').hidden=true
  }
  function configure(){
    const [,endpoint,name]=services[+service.value]
-   url.value=endpoint;url.readOnly=!!endpoint;model.value=name;key.value='';resetConsent()
+   url.value=endpoint;url.readOnly=!!endpoint;model.value=name;if(!hasStore)key.value='';resetConsent()
  }
  services.forEach(([title],i)=>service.add(new Option(title,String(i))))
- service.value='0';configure()
- service.onchange=configure
- for(const el of [url,model,key])el.oninput=resetConsent
+ service.value='0';configure();loadCfg()
+ service.onchange=()=>{configure();saveCfg()}
+ for(const el of [url,model,key])el.oninput=()=>{resetConsent();saveCfg()}
  consent.onchange=()=>{send.disabled=active||!consent.checked||!crops.length}
  function preview(){
    if(active)return
@@ -72,7 +89,9 @@ const FormReader=(()=>{
    if(draft.children.length&&!confirm('开始新识别会清除上次 AI 草稿，是否继续？'))return
    close();$('sheetTitle').textContent=preset.title
    $('demoLine').hidden=!isFollow();$('pairLine').hidden=!['upper','lower'].includes(mode)
+   if(hasStore){$('demoHead').checked=isFollow();loadCfg()}
    pane.hidden=false;pane.scrollTop=0;preview()
+   if(hasStore&&crops.length){consent.checked=true;send.disabled=false}
  }
  $('closeSheet').onclick=()=>{
    if(active&&!confirm('停止等待不会撤回已发出的请求。确认退出？'))return
@@ -93,9 +112,9 @@ const FormReader=(()=>{
    const images=crops.map(c=>c.toDataURL('image/jpeg',.93))
    const payload=JSON.stringify(images)
    if(payload.length>8000000||images.some(v=>v.length>6000000||!v.startsWith('data:image/jpeg;base64,/9j/')))return msg('裁片过大或无效，请缩小范围或分开识别。')
-   if(!confirm('将发送 '+images.length+' 张预览裁片和内置提示词，密钥交给下列服务。可能产生费用。\n'+endpoint.href+'\n模型 '+name+(kind==='demo'?'\n包含虚拟表头':'')+'\n确认仅发送本次？'))return
+   if(!hasStore&&!confirm('将发送 '+images.length+' 张预览裁片和内置提示词，密钥交给下列服务。可能产生费用。\n'+endpoint.href+'\n模型 '+name+(kind==='demo'?'\n包含虚拟表头':'')+'\n确认仅发送本次？'))return
    const id=++serial
-   setActive(true);key.value='';draft.replaceChildren();$('returnSheet').hidden=true
+   setActive(true);if(!hasStore)key.value='';draft.replaceChildren();$('returnSheet').hidden=true
    msg('云端识别中，原核对表未修改。')
    timer=setTimeout(()=>reply(id,null),110000)
    try{Device.readSheet(endpoint.href,name,secret,kind,payload,id)}catch{reply(id,null)}

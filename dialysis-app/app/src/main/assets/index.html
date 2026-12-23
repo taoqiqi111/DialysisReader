@@ -183,7 +183,7 @@
         </div>
       </div>
 
-      <!-- 3x2 Dock -->
+      <button id="pdfLibrary" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 18px;border-radius:16px;background:var(--surface);color:var(--accent);border:1px solid #91b4c455;margin:12px 0;font-size:15px;font-weight:650">医学文库<span style="font-size:13px;font-weight:400">PDF 阅读与摘录　›</span></button><!-- 3x2 Dock -->
       <div class="card dock">
         <label class="dock-item tap">
           <span class="dock-ico" style="background: var(--accent-soft); color: var(--accent);">
@@ -501,7 +501,7 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="knowledge-pack.js"></script><script src="trace.js"></script><script src="knowledge.js"></script>
+  <script src="knowledge-pack.js"></script><script src="trace.js"></script><script src="pdf.js"></script><script src="knowledge.js"></script>
   <script>
     DialysisKB.mount("kb"); DialysisKB.mount("kbDraft");
     const STORE_KEY = 'dialysis_reader_app_v2';
@@ -589,6 +589,7 @@
       return null;
     }
     window.handleAndroidBack = () => {
+      if(window.PdfLibrary?.back()) return true;
       const m = anyModalOpen();
       if (m) { closeModal(m); return true; }
       if (currentView === 'detail') { goTab('patients'); return true; }
