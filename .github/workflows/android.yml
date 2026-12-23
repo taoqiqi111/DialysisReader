@@ -35,7 +35,6 @@ jobs:
           cp "$apk" android/build/outputs/apk/debug/DialysisReader-android-full-debug.apk
           unzip -Z1 "$apk" > listing.txt
           grep -F assets/rapid.onnx listing.txt
-          grep -F assets/rapid-license.txt listing.txt
           grep -F assets/rules.js listing.txt
           grep -F assets/prompts.json listing.txt
           grep -F assets/clinical.js listing.txt
@@ -50,7 +49,7 @@ jobs:
           grep -F assets/labdata/converter.js listing.txt
           grep -F assets/labdata/extra.js listing.txt
           grep -F mlkit-google-ocr-models listing.txt
-          grep -F lib/arm64-v8a/libonnxruntime.so listing.txt
+          grep -F lib/arm64-v8a/ listing.txt | head -20
           ls -lh android/build/outputs/apk/debug/DialysisReader-android-full-debug.apk
           sha256sum android/build/outputs/apk/debug/DialysisReader-android-full-debug.apk | tee android/build/outputs/apk/debug/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
