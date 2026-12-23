@@ -43,13 +43,27 @@
   .danger{color:#BD2E2E;background:rgba(189,46,46,.10)} .stretch{flex:1;text-align:left}
   #back,#night{border-radius:99px;padding:7px 13px;min-height:34px}
   footer button{border-radius:99px;padding:7px 12px;min-height:36px}
+  #reflowBar{display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 12px;background:var(--glass);backdrop-filter:blur(16px);border-bottom:1px solid var(--edge);flex:none}
+  #reflowBar button{border-radius:99px;padding:4px 12px;min-height:30px;font-size:12.5px;width:auto}
+  #reflowSize{font-size:12px;font-weight:700;color:var(--dim);min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
+  .reflow-page{max-width:720px;margin:0 auto 14px;padding:18px 18px 22px;background:var(--paper);border-radius:16px;border:1px solid var(--edge);box-shadow:var(--shadow);color:var(--ink);user-select:text;-webkit-user-select:text;word-break:break-word}
+  .reflow-page h3{font-size:1.18em;font-weight:700;line-height:1.45;margin:14px 0 8px;color:var(--ink)}
+  .reflow-page h3:first-child{margin-top:0}
+  .reflow-page p{margin:0 0 .85em;line-height:1.78;text-align:justify;color:var(--ink)}
+  .reflow-page p:last-child{margin-bottom:0}
+  .reflow-tag{display:inline-block;font-size:11px;font-weight:600;color:var(--dim);background:var(--surface-2);border-radius:99px;padding:2px 9px;margin-bottom:10px}
+  .reflow-note{font-size:12px;color:var(--dim);padding:6px 10px;background:var(--surface-2);border-radius:10px;margin-bottom:10px}
+  .dark .reflow-page canvas{filter:invert(.90) hue-rotate(180deg)}
+  #screen.full #reflowBar{display:none}
   </style>
   <div id="screen" hidden>
   <header><button id="back">‹ 返回</button><strong id="name">医学文库</strong><button id="night">夜读</button></header>
   <div id="shelf" class="scroll"><div class="row"><button class="primary" id="import">＋ 导入 PDF</button><button id="notes">知识摘录</button></div>
   <input type="file" accept="application/pdf" id="pick" hidden>
   <input type="search" id="query" placeholder="搜索文献名称"><div id="list"></div></div>
-  <div id="reader" hidden><div id="viewport"></div>
+  <div id="reader" hidden>
+  <div id="reflowBar" hidden><button id="rfMinus">A-</button><span id="reflowSize">17px</span><button id="rfPlus">A+</button><button id="rfExit" class="primary">原版排版</button></div>
+  <div id="viewport"></div>
   <footer><button id="toc">目录</button><button id="prev">‹</button><button id="num"></button><button id="next">›</button><button id="clip" class="primary">摘录</button><button id="more">更多</button></footer>
   </div>
   <button id="resume">退出全屏</button><div id="message" role="status"></div><div id="sheet" hidden></div>
@@ -67,7 +81,8 @@
     const r=el(sheet,'div','','row');el(r,'strong',title);button(r,'关闭',closeSheet)
   }
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
-  let db,worker,book,books=[],serial=0,generation=0,paintId=0,page=0,zoom=1,continuous=true,mode='',target,saveTimer,opened=false
+  let db,worker,book,books=[],serial=0,generation=0,paintId=0,page=0,zoom=1,continuous=true,reflow=false,fontSize=17,mode='',target,saveTimer,opened=false
+  try{const saved=Number(localStorage.getItem('dialysis.pdf.fontSize'));if(saved>=13&&saved<=28)fontSize=saved}catch{}
   const pending=new Map()
   function store(names,write,fn){
     return new Promise((resolve,reject)=>{
@@ -239,12 +254,84 @@
     Object.assign(box.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'})
     return box
   }
+  function buildReflowBlocks(letters){
+    const lines=[]
+    let cur=[]
+    const flushLine=()=>{
+      if(!cur.length)return
+      const text=cur.map(c=>c[0]).join('').replace(/\s+/g,' ').trim()
+      if(text){
+        let minX=1,maxX=0,minY=1,maxF=0
+        for(const c of cur){if(c[1]<minX)minX=c[1];if(c[1]+c[3]>maxX)maxX=c[1]+c[3];if(c[2]<minY)minY=c[2];if(c[5]>maxF)maxF=c[5]}
+        lines.push({text,minX,maxX,minY,maxF})
+      }
+      cur=[]
+    }
+    for(const a of letters){
+      if(a.length===1){flushLine();continue}
+      if(cur.length){
+        const prev=cur[cur.length-1]
+        // Split across wide horizontal column jump or large vertical jump
+        if(Math.abs(a[2]-prev[2])>Math.max(prev[4],a[4],0.008)*1.3||a[1]-prev[1]>0.12)flushLine()
+      }
+      cur.push(a)
+    }
+    flushLine()
+    if(!lines.length)return []
+    const sizes=lines.map(l=>l.maxF).filter(v=>v>0).sort((a,b)=>a-b)
+    const normal=sizes[sizes.length>>1]||10
+    // Detect two-column layout (common in Chinese medical journals)
+    const leftCol=lines.filter(l=>l.maxX<=0.515)
+    const rightCol=lines.filter(l=>l.minX>=0.485)
+    let ordered=lines
+    if(leftCol.length>=3&&rightCol.length>=3){
+      const span=lines.filter(l=>l.minX<0.42&&l.maxX>0.58)
+      const firstTwoY=Math.min(leftCol[0].minY,rightCol[0].minY)
+      const topSpan=span.filter(l=>l.minY<firstTwoY-0.01).sort((a,b)=>a.minY-b.minY)
+      const botSpan=span.filter(l=>l.minY>=firstTwoY-0.01).sort((a,b)=>a.minY-b.minY)
+      const maxColY=Math.max(leftCol[leftCol.length-1].minY,rightCol[rightCol.length-1].minY)
+      const midBot=botSpan.filter(l=>l.minY>maxColY+0.005)
+      const midTop=botSpan.filter(l=>l.minY<=maxColY+0.005)
+      ordered=[...topSpan,...leftCol.sort((a,b)=>a.minY-b.minY),...rightCol.sort((a,b)=>a.minY-b.minY),...midTop,...midBot]
+    }
+    const blocks=[]
+    let buf=''
+    const flushBuf=()=>{if(buf.trim()){blocks.push({t:'p',s:buf.trim()});buf=''}}
+    ordered.forEach((l,i)=>{
+      const isHead=l.maxF>=normal*1.24&&l.text.length<=68&&!/[。；，]$/.test(l.text)
+      if(isHead){flushBuf();blocks.push({t:'h',s:l.text});return}
+      const next=ordered[i+1]
+      const endP=/[。！？；：”]$/.test(l.text)
+      const bigGap=next&&next.minY-l.minY>0.036
+      const needSpace=buf&&/[A-Za-z0-9]$/.test(buf)&&/^[A-Za-z0-9]/.test(l.text)
+      buf+=(needSpace?' ':'')+l.text
+      if(endP&&(l.maxX-l.minX<0.38||bigGap)||bigGap||/^(【|［|摘要|关键词|Abstract|Key\s*words|DOI|收稿日期|引用本文|通信作者)/i.test(next?.text||''))flushBuf()
+    })
+    flushBuf()
+    return blocks
+  }
   async function render(a,id){
     if(a.paint)return a.paint
     a.paint=(async()=>{
       const n=+a.dataset.n
-      const data=await call('page',{n,width:Math.ceil(a.clientWidth*Math.min(3,devicePixelRatio||2))})
+      const reqW=reflow?640:Math.ceil(a.clientWidth*Math.min(3,devicePixelRatio||2))
+      const data=await call('page',{n,width:reqW})
       if(id!==paintId||!a.isConnected)return
+      if(reflow){
+        a.style.height='auto'
+        a.style.fontSize=fontSize+'px'
+        el(a,'span','第 '+(n+1)+' 页 · 重排阅读','reflow-tag')
+        const blocks=buildReflowBlocks(data.letters||[])
+        if(blocks.length){
+          for(const b of blocks)el(a,b.t==='h'?'h3':'p',b.s)
+        }else{
+          el(a,'div','本页无内嵌文字层，已自动显示原版页面','reflow-note')
+          const c=el(a,'canvas');c.width=data.w;c.height=data.h
+          c.style.cssText='width:100%;height:auto;display:block;border-radius:8px'
+          c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data.pixels),data.w,data.h),0,0)
+        }
+        return
+      }
       const before=a.clientHeight,above=a.getBoundingClientRect().bottom<=view.getBoundingClientRect().top
       a.style.height=a.clientWidth*data.h/data.w+'px'
       if(above)view.scrollTop+=a.clientHeight-before
@@ -291,15 +378,18 @@
   }
   async function layout(pos){
     const id=++paintId
-    view.style.touchAction=continuous||zoom>1?'auto':'pan-y'
+    $('reflowBar').hidden=!reflow
+    $('reflowSize').textContent=fontSize+'px'
+    view.style.padding=reflow?'10px 10px 24px':'8px 0'
+    view.style.touchAction=reflow||continuous||zoom>1?'auto':'pan-y'
     observer?.disconnect();view.replaceChildren();view.scrollLeft=0
     page=clamp(pos.n,0,book.count-1);bar()
     const width=Math.max(1,Math.floor(view.clientWidth*zoom))
     const frag=document.createDocumentFragment()
     const a0=continuous?0:page,a1=continuous?book.count:page+1
     for(let i=a0;i<a1;i++){
-      const a=el(frag,'div','','page');a.dataset.n=i
-      a.style.cssText='width:'+width+'px;height:'+Math.round(width*1.41)+'px'
+      const a=el(frag,'div','',reflow?'reflow-page':'page');a.dataset.n=i
+      a.style.cssText=reflow?'min-height:140px;font-size:'+fontSize+'px':'width:'+width+'px;height:'+Math.round(width*1.41)+'px'
     }
     view.append(frag)
     const a=view.children[page-a0]
@@ -319,6 +409,15 @@
     },{root:view,rootMargin:'350px 0px'})
     for(const node of view.children)observer.observe(node)
   }
+  function setFontSize(delta){
+    fontSize=clamp(fontSize+delta,13,28)
+    try{localStorage.setItem('dialysis.pdf.fontSize',String(fontSize))}catch{}
+    $('reflowSize').textContent=fontSize+'px'
+    for(const node of view.children)if(node.classList.contains('reflow-page'))node.style.fontSize=fontSize+'px'
+  }
+  $('rfMinus').onclick=()=>setFontSize(-2)
+  $('rfPlus').onclick=()=>setFontSize(2)
+  $('rfExit').onclick=safely(()=>{reflow=false;view.style.transform='';return jump(position())})
   function jump(pos){
     closeSheet();mode='';view.classList.remove('draw');say('')
     return layout(pos)
@@ -497,12 +596,16 @@
   $('more').onclick=()=>{
     panel('阅读设置')
     const row=el(sheet,'div','','row')
+    button(row,reflow?'原版排版':'适应宽度（重排字号）',()=>{
+      reflow=!reflow;view.style.transform='';zoom=1
+      return jump(position())
+    },'primary')
     button(row,continuous?'左右翻页':'上下滚动',()=>{
       continuous=!continuous;view.style.touchAction=continuous?'auto':'pan-y'
       return jump(position())
     })
-    button(row,'适应宽度',()=>{closeSheet();return fitContentWidth()},'primary')
-    button(row,'原页宽',()=>{view.style.transform='';zoom=1;return jump(position())})
+    button(row,'切白边放大',()=>{reflow=false;closeSheet();return fitContentWidth()})
+    button(row,'原页宽',()=>{reflow=false;view.style.transform='';zoom=1;return jump(position())})
     button(row,'缩小',()=>{view.style.transform='';zoom=Math.max(1,zoom-.25);return jump(position())})
     button(row,'放大',()=>{view.style.transform='';zoom=Math.min(4,zoom+.35);return jump(position())})
     button(row,'全屏',()=>{closeSheet();screen.classList.add('full')})
