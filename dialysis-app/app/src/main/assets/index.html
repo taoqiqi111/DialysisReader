@@ -178,8 +178,8 @@
           <button onclick="openNewPatientModal()" class="hero-btn tap nowrap">＋ 新建档案</button>
         </div>
         <div class="hero-foot">
-          <span class="truncate" style="opacity: .88;" id="heroFocus">优先关注：示例甲（Hb 106↓ · P 1.94↑）</span>
-          <button onclick="openPatient(state.patients[0].id)" class="tap nowrap" style="color: #fff; font-weight: 600;">查看 ›</button>
+          <span class="truncate" style="opacity: .88;" id="heroFocus">暂无患者档案，点击右上角新建</span>
+          <button id="heroFocusBtn" onclick="openHeroPatient()" class="tap nowrap hidden" style="color: #fff; font-weight: 600;">查看 ›</button>
         </div>
       </div>
 
@@ -351,10 +351,11 @@
         <div class="card pad stack-sm">
           <div class="between"><strong style="font-size: 14px;">当前透析处方</strong><button onclick="openCalcModal()" class="tap" style="font-size: 12px; font-weight: 600; color: var(--accent);">计算 Kt/V ›</button></div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px;">
-            <div style="background: var(--surface-2); border-radius: 14px; padding: 12px;"><div style="color: var(--ink-3);">透析频率</div><div style="font-weight: 700; margin-top: 4px;">每周 3 次 · 4h/次</div></div>
-            <div style="background: var(--surface-2); border-radius: 14px; padding: 12px;"><div style="color: var(--ink-3);">干体重</div><div id="dialDryWt" class="num" style="font-weight: 700; margin-top: 4px;">63.5 kg</div></div>
-            <div style="background: var(--surface-2); border-radius: 14px; padding: 12px;"><div style="color: var(--ink-3);">透析器</div><div id="dialModel" style="font-weight: 700; margin-top: 4px;">FX80</div></div>
-            <div style="background: var(--surface-2); border-radius: 14px; padding: 12px;"><div style="color: var(--ink-3);">抗凝方案</div><div style="font-weight: 700; margin-top: 4px;">低分子肝素 4000 IU</div></div>
+            <div style="background: var(--surface-2); border-radius: 14px; padding: 12px;"><div style="color: var(--ink-3);">实际透析频率</div><div id="dialFreq" style="font-weight: 700; margin-top: 4px;">—</div></div>
+            <div style="background: var(--surface-2); border-radius: 14px; padding: 12px;"><div style="color: var(--ink-3);">干体重</div><div id="dialDryWt" class="num" style="font-weight: 700; margin-top: 4px;">—</div></div>
+            <div style="background: var(--surface-2); border-radius: 14px; padding: 12px;"><div style="color: var(--ink-3);">HD 透析器</div><div id="dialHd" class="num" style="font-weight: 700; margin-top: 4px;">—</div></div>
+            <div style="background: var(--surface-2); border-radius: 14px; padding: 12px;"><div style="color: var(--ink-3);">HDF 透析器</div><div id="dialHdf" class="num" style="font-weight: 700; margin-top: 4px;">—</div></div>
+            <div style="background: var(--surface-2); border-radius: 14px; padding: 12px; grid-column: 1 / -1;"><div style="color: var(--ink-3);">抗凝方案</div><div id="dialAnti" style="font-weight: 700; margin-top: 4px;">—</div></div>
           </div>
         </div>
       </div>
@@ -479,39 +480,28 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>
-    const STORE_KEY = 'dialysis_reader_app_v1';
+    const STORE_KEY = 'dialysis_reader_app_v2';
+    const emptyMetricsTemplate = () => ([
+      { key: 'Hb', label: '血红蛋白', value: '—', unit: 'g/L', ref: '115–150', refMin: 115, refMax: 150, pos: 50, status: '待录', state: 'idle', arrow: '', series: [0, 0, 0], causes: '• 促红细胞生成素（EPO）生成不足\n• 缺铁、叶酸或维生素 B12 缺乏\n• 急/慢性失血（消化道、管路残血）\n• 慢性炎症或骨髓造血抑制' },
+      { key: 'P', label: '血磷', value: '—', unit: 'mmol/L', ref: '1.13–1.78', refMin: 1.13, refMax: 1.78, pos: 50, status: '待录', state: 'idle', arrow: '', series: [0, 0, 0], causes: '• 肾排磷减少（慢性肾脏病）\n• 高磷饮食或磷结合剂剂量不足\n• 甲状旁腺功能减退或维生素 D 过量' },
+      { key: 'Ca', label: '血钙', value: '—', unit: 'mmol/L', ref: '2.10–2.50', refMin: 2.1, refMax: 2.5, pos: 50, status: '待录', state: 'idle', arrow: '', series: [0, 0, 0], causes: '• 升高：甲旁亢、维生素 D 中毒\n• 降低：低白蛋白血症、慢性肾病、低维D' },
+      { key: 'iPTH', label: 'iPTH', value: '—', unit: 'pg/mL', ref: '150–600', refMin: 150, refMax: 600, pos: 50, status: '待录', state: 'idle', arrow: '', series: [0, 0, 0], causes: '• 升高：继发性甲旁亢、低钙高磷刺激\n• 降低：过度抑制、含钙磷结合剂过量' },
+      { key: 'K', label: '血钾', value: '—', unit: 'mmol/L', ref: '3.5–5.3', refMin: 3.5, refMax: 5.3, pos: 50, status: '待录', state: 'idle', arrow: '', series: [0, 0, 0], causes: '• 升高：肾排泄减少、酸中毒、溶血、高钾饮食\n• 降低：摄入不足、呕吐腹泻、透析清除过多' },
+      { key: 'Alb', label: '白蛋白', value: '—', unit: 'g/L', ref: '35–50', refMin: 35, refMax: 50, pos: 50, status: '待录', state: 'idle', arrow: '', series: [0, 0, 0], causes: '• 降低：蛋白摄入不足、合成减少、蛋白丢失、炎症消耗' },
+      { key: 'Fer', label: '铁蛋白', value: '—', unit: 'ng/mL', ref: '200–500', refMin: 200, refMax: 500, pos: 50, status: '待录', state: 'idle', arrow: '', series: [0, 0, 0], causes: '• 降低：铁储备不足\n• 升高：铁剂过量、急性/慢性炎症' },
+      { key: 'TSAT', label: 'TSAT', value: '—', unit: '%', ref: '20–50%', refMin: 20, refMax: 50, pos: 50, status: '待录', state: 'idle', arrow: '', series: [0, 0, 0], causes: '• 降低：绝对或功能性缺铁\n• 升高：铁负荷过重' },
+      { key: 'KtV', label: 'Kt/V', value: '—', unit: '', ref: '≥1.2', refMin: 1.2, refMax: 1.8, pos: 50, status: '待录', state: 'idle', arrow: '', series: [0, 0, 0], causes: '• 偏低：血流量不足、通路再循环、透析时长不足' }
+    ]);
+
     const defaultState = {
-      patients: [
-        { id: 'P001', name: '示例甲', meta: 'SYNTH-01 · 周一、三、五 · 上午', access: '左前臂自体动静脉内瘘（AVF）', accessShort: 'AVF', dryWt: '63.5', dialyzer: 'FX80', status: 'abnormal', summary: 'Hb 106↓ · P 1.94↑', date: '12-23' },
-        { id: 'P002', name: '示例乙', meta: 'SYNTH-02 · 周二、四、六 · 下午', access: '长期导管（TCC · 右颈内静脉）', accessShort: 'TCC', dryWt: '54.0', dialyzer: 'FX60', status: 'abnormal', summary: 'K⁺ 5.82↑ · Alb 34.2↓', date: '12-22' },
-        { id: 'P003', name: '示例丙', meta: 'SYNTH-03 · 周一、三、五 · 下午', access: '左肘部/上臂自体动静脉内瘘（AVF）', accessShort: 'AVF', dryWt: '68.2', dialyzer: 'FX80', status: 'normal', summary: '核心指标均达标', date: '12-21' },
-        { id: 'P004', name: '示例丁', meta: 'SYNTH-04 · 周二、四、六 · 上午', access: '左上肢人工血管内瘘（AVG）', accessShort: 'AVG', dryWt: '51.5', dialyzer: 'F60S', status: 'abnormal', summary: 'Hb 98↓ · Ca 2.01↓', date: '12-20' }
-      ],
-      reminders: [
-        { id: 1, pid: 'P001', name: '示例甲', task: '核对本月化验报告', when: '今天', date: '2026-12-23', done: false },
-        { id: 2, pid: 'P002', name: '示例乙', task: '复查血钾与白蛋白', when: '明天', date: '2026-12-24', done: false },
-        { id: 3, pid: 'P004', name: '示例丁', task: '整理透析记录与干体重', when: '3天后', date: '2026-12-26', done: false }
-      ],
-      patientMeds: [
-        { name: '重组人促红素（EPO）', dose: '10000 IU · 每周1次 · 皮下' },
-        { name: '碳酸司维拉姆', dose: '0.8 g · 每日3次 · 随餐' },
-        { name: '低分子肝素', dose: '4000 IU · 透析前单次' }
-      ],
-      metrics: [
-        { key: 'Hb', label: '血红蛋白', value: '106', unit: 'g/L', ref: '115–150', refMin: 115, refMax: 150, pos: 16, status: '偏低', state: 'warn', arrow: '↓', series: [102, 109, 106], causes: '• 促红细胞生成素（EPO）生成不足\n• 缺铁、叶酸或维生素 B12 缺乏\n• 急/慢性失血（消化道、管路残血）\n• 慢性炎症或骨髓造血抑制' },
-        { key: 'P', label: '血磷', value: '1.94', unit: 'mmol/L', ref: '1.13–1.78', refMin: 1.13, refMax: 1.78, pos: 88, status: '偏高', state: 'high', arrow: '↑', series: [1.72, 1.85, 1.94], causes: '• 肾排磷减少（慢性肾脏病）\n• 高磷饮食或磷结合剂剂量不足\n• 甲状旁腺功能减退或维生素 D 过量' },
-        { key: 'Ca', label: '血钙', value: '—', unit: 'mmol/L', ref: '2.10–2.50', refMin: 2.1, refMax: 2.5, pos: 50, status: '待录', state: 'idle', arrow: '', series: [2.25, 2.28, 2.24], causes: '• 升高：甲旁亢、维生素 D 中毒\n• 降低：低白蛋白血症、慢性肾病、低维D' },
-        { key: 'iPTH', label: 'iPTH', value: '—', unit: 'pg/mL', ref: '150–600', refMin: 150, refMax: 600, pos: 50, status: '待录', state: 'idle', arrow: '', series: [310, 340, 325], causes: '• 升高：继发性甲旁亢、低钙高磷刺激\n• 降低：过度抑制、含钙磷结合剂过量' },
-        { key: 'K', label: '血钾', value: '4.5', unit: 'mmol/L', ref: '3.5–5.3', refMin: 3.5, refMax: 5.3, pos: 54, status: '达标', state: 'ok', arrow: '', series: [4.8, 4.6, 4.5], causes: '• 升高：肾排泄减少、酸中毒、溶血、高钾饮食\n• 降低：摄入不足、呕吐腹泻、透析清除过多' },
-        { key: 'Alb', label: '白蛋白', value: '36', unit: 'g/L', ref: '35–50', refMin: 35, refMax: 50, pos: 34, status: '达标', state: 'ok', arrow: '', series: [34, 35, 36], causes: '• 降低：蛋白摄入不足、合成减少、蛋白丢失、炎症消耗' },
-        { key: 'Fer', label: '铁蛋白', value: '—', unit: 'ng/mL', ref: '200–500', refMin: 200, refMax: 500, pos: 50, status: '待录', state: 'idle', arrow: '', series: [280, 300, 290], causes: '• 降低：铁储备不足\n• 升高：铁剂过量、急性/慢性炎症' },
-        { key: 'TSAT', label: 'TSAT', value: '—', unit: '%', ref: '20–50%', refMin: 20, refMax: 50, pos: 50, status: '待录', state: 'idle', arrow: '', series: [28, 26, 27], causes: '• 降低：绝对或功能性缺铁\n• 升高：铁负荷过重' },
-        { key: 'KtV', label: 'Kt/V', value: '—', unit: '', ref: '≥1.2', refMin: 1.2, refMax: 1.8, pos: 50, status: '待录', state: 'idle', arrow: '', series: [1.32, 1.35, 1.34], causes: '• 偏低：血流量不足、通路再循环、透析时长不足' }
-      ]
+      patients: [],
+      reminders: [],
+      patientMeds: [],
+      metrics: emptyMetricsTemplate()
     };
 
     let state = (() => {
-      try { const raw = localStorage.getItem(STORE_KEY); return raw ? JSON.parse(raw) : structuredClone(defaultState); }
+      try { const raw = localStorage.getItem(STORE_KEY); return raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(defaultState)); }
       catch { return JSON.parse(JSON.stringify(defaultState)); }
     })();
     function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {} }
@@ -522,26 +512,39 @@
       { name: '蔗糖铁注射液', cat: '铁剂', use: '绝对或功能性缺铁 · 透析管路缓慢静滴' },
       { name: '骨化三醇 / 帕立骨化醇', cat: '活性维D', use: '继发性甲旁亢 · 监测钙、磷、iPTH' },
       { name: '西那卡塞', cat: '拟钙剂', use: '顽固性甲旁亢 · 餐中或餐后服用' },
-      { name: '低分子肝素', cat: '抗凝剂', use: '透析常规抗凝 · 按体重调整剂量' },
+      { name: '那曲肝素钙', cat: '抗凝剂', use: '血液透析常规抗凝 · 单位 IU' },
+      { name: '甲磺酸萘莫司他', cat: '抗凝剂', use: '高出血风险透析抗凝 · 单位 mg/h' },
       { name: '环硅酸锆钠', cat: '降钾药', use: '高钾血症 · 透析间期控钾' }
     ];
-    const records = [
-      { title: '月度化验', date: '2026-12-23', tag: '化验 · 透析前' },
-      { title: '月度化验', date: '2026-11-22', tag: '化验 · 透析前' },
-      { title: '月度化验', date: '2026-10-22', tag: '化验 · 透析前' }
-    ];
+    const records = [];
     const vascularAccessGroups = [
       { group: '自体动静脉内瘘（AVF）· 首选长期', options: ['左前臂自体动静脉内瘘（AVF）', '右前臂自体动静脉内瘘（AVF）', '左肘部/上臂自体动静脉内瘘（AVF）', '右肘部/上臂自体动静脉内瘘（AVF）'] },
       { group: '移植物动静脉内瘘（AVG）', options: ['左上肢人工血管内瘘（AVG）', '右上肢人工血管内瘘（AVG）', '下肢人工血管内瘘（AVG）'] },
       { group: '中心静脉导管（CVC）· 长期/临时', options: ['长期导管（TCC · 右颈内静脉）', '长期导管（TCC · 左颈内静脉）', '临时导管（NCC · 颈内静脉）', '临时导管（NCC · 股静脉）', '临时导管（NCC · 锁骨下静脉）'] }
     ];
-    const basicFields = [
-      { k: '姓名', v: '示例甲' }, { k: '性别', v: '男' }, { k: '年龄', v: '62' }, { k: '首次透析时间', v: '2023-04-12' },
-      { k: '日期', v: '2026-12-20' }, { k: '血管通路', v: '左前臂自体动静脉内瘘（AVF）' }, { k: '临床表现/体征', v: '无水肿，心率齐' },
-      { k: '实际透析频率', v: '每周 3 次 · 4h/次' }, { k: '透析器型号', v: 'FX80' }, { k: '抗凝剂', v: '低分子肝素 4000 IU' }, { k: '干体重（kg）', v: '63.5' }
+
+    const fieldSchema = [
+      { key: 'name', label: '姓名', type: 'text', placeholder: '请输入姓名' },
+      { key: 'sex', label: '性别', type: 'select', options: ['男', '女'] },
+      { key: 'age', label: '年龄', type: 'number', placeholder: '请输入年龄' },
+      { key: 'firstDate', label: '首次透析时间', type: 'date' },
+      { key: 'date', label: '日期', type: 'date' },
+      { key: 'access', label: '血管通路', type: 'access' },
+      { key: 'signs', label: '临床表现/体征', type: 'text', placeholder: '请输入临床表现/体征' },
+      { key: 'freq', label: '实际透析频率', type: 'select', options: ['一周三次', '一周两次', '两周五次'] },
+      { key: 'hdModel', label: 'HD 透析器型号', type: 'select', options: ['E15H', 'E18H', 'HD150', 'HD180', 'FX80'] },
+      { key: 'hdfModel', label: 'HDF 透析器型号', type: 'select', options: ['FX600', 'HDF15'] },
+      { key: 'anticoag', label: '抗凝剂', type: 'select', options: ['那曲肝素钙', '甲磺酸萘莫司他'] },
+      { key: 'dose', label: '剂量', type: 'dose', units: ['IU', 'mg/h'] },
+      { key: 'dryWt', label: '干体重（kg）', type: 'number', placeholder: '请输入干体重（kg）' }
     ];
 
-    let currentView = 'home', pFilter = 'all', cmpFilter = 'all', activeMetric = 'Hb', activePatientId = 'P001', modalEditing = false, isCreatingPatient = false, drugPickMode = false;
+    function emptyForm() {
+      return { name: '', sex: '', age: '', firstDate: '', date: '', access: '', signs: '', freq: '', hdModel: '', hdfModel: '', anticoag: '', doseVal: '', doseUnit: 'IU', dryWt: '' };
+    }
+    let formDraft = emptyForm();
+
+    let currentView = 'home', pFilter = 'all', cmpFilter = 'all', activeMetric = 'Hb', activePatientId = null, modalEditing = false, isCreatingPatient = false, drugPickMode = false;
 
     function showToast(msg) {
       const t = document.getElementById('toast');
@@ -583,23 +586,31 @@
       renderReminders(); renderPatients();
     }
 
+    function openHeroPatient() {
+      if (state.patients.length) openPatient(state.patients[0].id);
+    }
+
     function openPatient(id) {
+      const p = state.patients.find(x => x.id === id);
+      if (!p) return;
       currentView = 'detail'; activePatientId = id;
-      const p = state.patients.find(x => x.id === id) || state.patients[0];
-      basicFields[0].v = p.name; basicFields[5].v = p.access; basicFields[8].v = p.dialyzer; basicFields[10].v = p.dryWt;
-      document.getElementById('dAvatar').textContent = p.name.slice(-1);
+      const b = p.basic || emptyForm();
+      document.getElementById('dAvatar').textContent = (p.name || '患').slice(-1);
       document.getElementById('dName').textContent = p.name;
-      document.getElementById('dAccessPill').textContent = p.accessShort || 'AVF';
-      document.getElementById('dMeta').textContent = p.meta;
-      document.getElementById('dSub').textContent = `${p.access} · 干体重 ${p.dryWt} kg · ${p.dialyzer}`;
-      document.getElementById('dialDryWt').textContent = p.dryWt + ' kg';
-      document.getElementById('dialModel').textContent = p.dialyzer;
+      document.getElementById('dAccessPill').textContent = p.accessShort || '未选通路';
+      document.getElementById('dMeta').textContent = [b.sex, b.age ? b.age + '岁' : '', b.freq].filter(Boolean).join(' · ') || p.id;
+      document.getElementById('dSub').textContent = [b.access, b.dryWt ? '干体重 ' + b.dryWt + ' kg' : '', b.hdModel ? 'HD ' + b.hdModel : '', b.hdfModel ? 'HDF ' + b.hdfModel : ''].filter(Boolean).join(' · ') || '点击右上角补充基本信息';
+      document.getElementById('dialFreq').textContent = b.freq || '—';
+      document.getElementById('dialDryWt').textContent = b.dryWt ? b.dryWt + ' kg' : '—';
+      document.getElementById('dialHd').textContent = b.hdModel || '—';
+      document.getElementById('dialHdf').textContent = b.hdfModel || '—';
+      document.getElementById('dialAnti').textContent = [b.anticoag, b.doseVal ? b.doseVal + ' ' + (b.doseUnit || '') : ''].filter(Boolean).join(' ') || '—';
       document.getElementById('page-home').classList.add('hidden');
       document.getElementById('page-patients').classList.add('hidden');
       document.getElementById('page-detail').classList.remove('hidden');
       document.getElementById('bottomTabs').classList.add('hidden');
       document.getElementById('topNavBar').classList.remove('hidden');
-      renderBasicSummary(); renderPatientMeds(); switchCat('化验');
+      renderBasicSummary(); renderPatientMeds(); renderCoreGrid(); renderCmp(); renderRecords(); switchCat('化验');
     }
 
     function toggleReminderDone(id, ev) {
@@ -610,7 +621,17 @@
     }
     function renderReminders() {
       document.getElementById('heroDue').textContent = state.reminders.filter(r => !r.done).length;
-      document.getElementById('reminderList').innerHTML = state.reminders.map(r => `
+      const focusEl = document.getElementById('heroFocus');
+      const focusBtn = document.getElementById('heroFocusBtn');
+      if (state.patients.length) {
+        const first = state.patients[0];
+        focusEl.textContent = `最近档案：${first.name}${first.summary ? '（' + first.summary + '）' : ''}`;
+        focusBtn.classList.remove('hidden');
+      } else {
+        focusEl.textContent = '暂无患者档案，点击右上角新建';
+        focusBtn.classList.add('hidden');
+      }
+      document.getElementById('reminderList').innerHTML = state.reminders.length ? state.reminders.map(r => `
         <div onclick="openPatient('${r.pid}')" class="list-item" style="cursor: pointer;">
           <div class="row min-w-0" style="gap: 12px;">
             <button onclick="toggleReminderDone(${r.id}, event)" class="tap" style="width: 24px; height: 24px; border-radius: 99px; border: 1.5px solid ${r.done ? 'var(--ok)' : 'var(--border)'}; background: ${r.done ? 'var(--ok)' : 'var(--surface-2)'}; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${r.done ? '✓' : ''}</button>
@@ -621,7 +642,7 @@
           </div>
           <span style="opacity: .35;">›</span>
         </div>
-      `).join('');
+      `).join('') : `<div style="padding: 20px; text-align: center; font-size: 12px; color: var(--ink-3);">暂无复查待办，点击右上角新增</div>`;
     }
 
     function setPFilter(f) {
@@ -636,26 +657,25 @@
     }
     function renderPatients() {
       const q = (document.getElementById('pSearch').value || '').trim().toLowerCase();
-      const list = state.patients.filter(p => (pFilter === 'all' || p.status === pFilter) && (!q || [p.name, p.meta, p.access, p.summary].some(s => s.toLowerCase().includes(q))));
-      document.getElementById('patientCards').innerHTML = list.map(p => `
+      const list = state.patients.filter(p => (pFilter === 'all' || p.status === pFilter) && (!q || [p.name, p.meta, p.access, p.summary].some(s => (s || '').toLowerCase().includes(q))));
+      document.getElementById('patientCards').innerHTML = list.length ? list.map(p => `
         <button onclick="openPatient('${p.id}')" class="card pad between tap" style="width: 100%; text-align: left;">
           <div class="row min-w-0" style="gap: 12px;">
-            <div style="width: 44px; height: 44px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0;">${p.name.slice(-1)}</div>
+            <div style="width: 44px; height: 44px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0;">${(p.name || '患').slice(-1)}</div>
             <div class="min-w-0">
               <div class="row" style="gap: 6px;">
                 <span style="font-weight: 700;">${p.name}</span>
-                <span style="padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 600; background: ${p.status === 'abnormal' ? 'var(--warn-bg)' : 'var(--ok-bg)'}; color: ${p.status === 'abnormal' ? 'var(--warn)' : 'var(--ok)'};">${p.status === 'abnormal' ? '需关注' : '稳定'}</span>
-                <span style="font-size: 11px; color: var(--ink-3);">${p.accessShort}</span>
+                ${p.accessShort ? `<span style="padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 600; background: var(--teal-soft); color: var(--teal);">${p.accessShort}</span>` : ''}
               </div>
-              <div class="truncate num" style="font-size: 12px; color: var(--ink-2); margin-top: 2px;">${p.dryWt}kg · ${p.summary}</div>
+              <div class="truncate num" style="font-size: 12px; color: var(--ink-2); margin-top: 2px;">${[p.dryWt ? p.dryWt + 'kg' : '', p.summary].filter(Boolean).join(' · ') || '点击录入化验与记录'}</div>
             </div>
           </div>
           <div style="text-align: right; flex-shrink: 0;">
-            <div class="num" style="font-size: 11px; color: var(--ink-3);">${p.date}</div>
+            <div class="num" style="font-size: 11px; color: var(--ink-3);">${p.date || ''}</div>
             <div style="opacity: .35;">›</div>
           </div>
         </button>
-      `).join('');
+      `).join('') : `<div class="card pad" style="text-align: center; font-size: 12px; color: var(--ink-3); padding: 28px 16px;">暂无患者档案，点击右上角「＋ 新建档案」添加</div>`;
     }
 
     function switchCat(cat) {
@@ -710,7 +730,7 @@
     }
     function renderCmp() {
       const rows = state.metrics.filter(m => m.value !== '—' && (cmpFilter === 'all' || m.state === 'warn' || m.state === 'high'));
-      document.getElementById('cmpBody').innerHTML = rows.map(m => {
+      document.getElementById('cmpBody').innerHTML = rows.length ? rows.map(m => {
         const sel = m.key === activeMetric;
         const sc = m.state === 'warn' ? 'var(--warn)' : m.state === 'high' ? 'var(--high)' : 'var(--ink)';
         return `
@@ -721,16 +741,22 @@
             <td class="tr-num num" style="color: var(--ink-2);">${m.series[0]}</td>
           </tr>
         `;
-      }).join('');
+      }).join('') : `<tr><td colspan="4" style="text-align: center; padding: 18px 0; color: var(--ink-3);">暂无已录化验数据</td></tr>`;
     }
     function renderTrend(m) {
-      const vals = m.series, all = [...vals, m.refMin, m.refMax];
+      const vals = m.series;
+      document.getElementById('trendTitle').textContent = `${m.label} · ${m.unit || '值'}`;
+      document.getElementById('trendRefBadge').textContent = `目标 ${m.ref}`;
+      if (!vals || vals.every(v => !v)) {
+        document.getElementById('trendMeta').textContent = '暂无数据';
+        document.getElementById('trendSvgWrap').innerHTML = `<div style="height: 110px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--ink-3); background: var(--surface-2); border-radius: 14px;">录入化验后自动生成趋势图</div>`;
+        return;
+      }
+      const all = [...vals, m.refMin, m.refMax];
       const min = Math.min(...all) * 0.96, max = Math.max(...all) * 1.04, span = max - min || 1;
       const diff = +(vals[2] - vals[1]).toFixed(2);
       const yOf = v => +(114 - ((v - min) / span) * 84).toFixed(1);
-      document.getElementById('trendTitle').textContent = `${m.label} · ${m.unit || '值'}`;
       document.getElementById('trendMeta').textContent = `最新 ${vals[2]}　${diff >= 0 ? '↑ +' + diff : '↓ ' + diff}`;
-      document.getElementById('trendRefBadge').textContent = `目标 ${m.ref}`;
       const pts = vals.map((v, i) => [18 + i * 162, yOf(v)]);
       const line = pts.map(p => p.join(',')).join(' ');
       const area = `${pts[0][0]},124 ${line} ${pts[2][0]},124`;
@@ -747,7 +773,7 @@
       `;
     }
     function renderRecords() {
-      document.getElementById('recordList').innerHTML = records.map(r => `
+      document.getElementById('recordList').innerHTML = records.length ? records.map(r => `
         <button onclick="openEntryModal(false, '${r.title} · ${r.date}')" class="card pad between tap" style="width: 100%; text-align: left;">
           <div class="row min-w-0" style="gap: 12px;">
             <div style="width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
@@ -757,13 +783,23 @@
           </div>
           <span style="opacity: .35;">›</span>
         </button>
-      `).join('');
+      `).join('') : `<div class="card pad" style="text-align: center; font-size: 12px; color: var(--ink-3);">暂无历史化验记录</div>`;
     }
     function renderBasicSummary() {
-      document.getElementById('basicSummaryRows').innerHTML = basicFields.map(f => `<div class="list-item" style="font-size: 13px;"><span style="color: var(--ink-2);">${f.k}</span><strong>${f.v}</strong></div>`).join('');
+      const p = state.patients.find(x => x.id === activePatientId);
+      const b = (p && p.basic) || emptyForm();
+      const rows = fieldSchema.map(f => {
+        const val = f.type === 'dose'
+          ? (b.doseVal ? `${b.doseVal} ${b.doseUnit || ''}` : '—')
+          : (b[f.key] || '—');
+        return `<div class="list-item" style="font-size: 13px;"><span style="color: var(--ink-2);">${f.label}</span><strong>${val}</strong></div>`;
+      });
+      document.getElementById('basicSummaryRows').innerHTML = rows.join('');
     }
     function renderPatientMeds() {
-      document.getElementById('patientMedsList').innerHTML = state.patientMeds.map(m => `<div class="list-item" style="font-size: 13px;"><strong>${m.name}</strong><span style="color: var(--ink-2); font-size: 12px;">${m.dose}</span></div>`).join('');
+      document.getElementById('patientMedsList').innerHTML = state.patientMeds.length
+        ? state.patientMeds.map(m => `<div class="list-item" style="font-size: 13px;"><strong>${m.name}</strong><span style="color: var(--ink-2); font-size: 12px;">${m.dose}</span></div>`).join('')
+        : `<div style="padding: 20px; text-align: center; font-size: 12px; color: var(--ink-3);">暂无用药记录</div>`;
     }
 
     function openEntryModal(editMode, title = '月度化验 · 2026-12-23') {
@@ -796,37 +832,66 @@
     }
 
     function buildAccessOptions(sel) {
-      return vascularAccessGroups.map(g => `<optgroup label="${g.group}">${g.options.map(o => `<option value="${o}" ${o === sel ? 'selected' : ''}>${o}</option>`).join('')}</optgroup>`).join('');
+      return `<option value="">请选择血管通路</option>` + vascularAccessGroups.map(g => `<optgroup label="${g.group}">${g.options.map(o => `<option value="${o}" ${o === sel ? 'selected' : ''}>${o}</option>`).join('')}</optgroup>`).join('');
     }
     function renderBasicForm() {
-      document.getElementById('basicForm').innerHTML = basicFields.map((f, i) => f.k === '血管通路'
-        ? `<label class="between" style="font-size: 13px;"><span style="width: 92px; color: var(--ink-2); flex-shrink: 0;">${f.k}</span><select onchange="basicFields[${i}].v=this.value" class="inp" style="flex: 1;">${buildAccessOptions(f.v)}</select></label>`
-        : `<label class="between" style="font-size: 13px;"><span style="width: 92px; color: var(--ink-2); flex-shrink: 0;">${f.k}</span><input value="${f.v}" placeholder="请输入${f.k}" oninput="basicFields[${i}].v=this.value" class="inp" style="flex: 1;" /></label>`
-      ).join('');
+      document.getElementById('basicForm').innerHTML = fieldSchema.map(f => {
+        if (f.type === 'access') {
+          return `<label class="between" style="font-size: 13px;"><span style="width: 100px; color: var(--ink-2); flex-shrink: 0;">${f.label}</span><select onchange="formDraft.access=this.value" class="inp" style="flex: 1;">${buildAccessOptions(formDraft.access)}</select></label>`;
+        }
+        if (f.type === 'select') {
+          const opts = `<option value="">请选择</option>` + f.options.map(o => `<option value="${o}" ${formDraft[f.key] === o ? 'selected' : ''}>${o}</option>`).join('');
+          return `<label class="between" style="font-size: 13px;"><span style="width: 100px; color: var(--ink-2); flex-shrink: 0;">${f.label}</span><select onchange="formDraft['${f.key}']=this.value" class="inp" style="flex: 1;">${opts}</select></label>`;
+        }
+        if (f.type === 'dose') {
+          const uOpts = f.units.map(u => `<option value="${u}" ${formDraft.doseUnit === u ? 'selected' : ''}>${u}</option>`).join('');
+          return `<div class="between" style="font-size: 13px;"><span style="width: 100px; color: var(--ink-2); flex-shrink: 0;">${f.label}</span><div class="row" style="flex: 1; gap: 6px;"><input type="number" step="any" value="${formDraft.doseVal}" placeholder="数值" oninput="formDraft.doseVal=this.value" class="inp num" style="flex: 1;" /><select onchange="formDraft.doseUnit=this.value" class="inp" style="width: 92px; flex-shrink: 0;">${uOpts}</select></div></div>`;
+        }
+        if (f.type === 'date') {
+          return `<label class="between" style="font-size: 13px;"><span style="width: 100px; color: var(--ink-2); flex-shrink: 0;">${f.label}</span><input type="date" value="${formDraft[f.key]}" onchange="formDraft['${f.key}']=this.value" class="inp num" style="flex: 1;" /></label>`;
+        }
+        return `<label class="between" style="font-size: 13px;"><span style="width: 100px; color: var(--ink-2); flex-shrink: 0;">${f.label}</span><input type="${f.type}" step="any" value="${formDraft[f.key]}" placeholder="${f.placeholder || ''}" oninput="formDraft['${f.key}']=this.value" class="inp" style="flex: 1;" /></label>`;
+      }).join('');
     }
     function openNewPatientModal() {
       isCreatingPatient = true;
       document.getElementById('basicModalTitle').textContent = '新建档案';
-      basicFields[0].v = ''; basicFields[1].v = '男'; basicFields[2].v = ''; basicFields[5].v = '左前臂自体动静脉内瘘（AVF）'; basicFields[10].v = '';
+      formDraft = emptyForm();
       renderBasicForm(); document.getElementById('basicModal').classList.remove('hidden');
     }
     function openBasicModal() {
+      const cur = state.patients.find(x => x.id === activePatientId);
+      if (!cur) return openNewPatientModal();
       isCreatingPatient = false;
       document.getElementById('basicModalTitle').textContent = '编辑基本信息';
+      formDraft = Object.assign(emptyForm(), cur.basic || {});
       renderBasicForm(); document.getElementById('basicModal').classList.remove('hidden');
     }
     function saveBasicModal() {
-      const shortOf = s => s.includes('TCC') ? 'TCC' : s.includes('NCC') ? 'NCC' : s.includes('AVG') ? 'AVG' : 'AVF';
+      const shortOf = s => !s ? '' : s.includes('TCC') ? 'TCC' : s.includes('NCC') ? 'NCC' : s.includes('AVG') ? 'AVG' : 'AVF';
+      const b = Object.assign({}, formDraft);
+      const name = (b.name || '').trim();
+      if (!name) { showToast('请输入姓名'); return; }
+      const summary = [b.freq, b.hdModel ? 'HD ' + b.hdModel : '', b.hdfModel ? 'HDF ' + b.hdfModel : ''].filter(Boolean).join(' · ');
       if (isCreatingPatient) {
-        const name = (basicFields[0].v || '').trim() || '新患者';
         const n = String(state.patients.length + 1).padStart(2, '0');
-        const id = 'P0' + n;
-        state.patients.unshift({ id, name, meta: `SYNTH-${n} · ${basicFields[7].v || '每周 3 次'}`, access: basicFields[5].v, accessShort: shortOf(basicFields[5].v), dryWt: basicFields[10].v || '—', dialyzer: basicFields[8].v || 'FX80', status: 'normal', summary: '待录入化验', date: '12-23' });
-        persist(); closeModal('basicModal'); renderPatients(); openPatient(id); showToast('已新建患者档案'); return;
+        const id = 'P' + Date.now().toString().slice(-4);
+        state.patients.unshift({
+          id, name, meta: [b.sex, b.age ? b.age + '岁' : '', b.freq].filter(Boolean).join(' · '),
+          access: b.access, accessShort: shortOf(b.access),
+          dryWt: b.dryWt, summary, date: b.date || '', status: 'normal', basic: b
+        });
+        persist(); closeModal('basicModal'); renderPatients(); renderReminders(); openPatient(id); showToast('已新建患者档案'); return;
       }
       const cur = state.patients.find(x => x.id === activePatientId);
-      if (cur) { cur.name = basicFields[0].v || cur.name; cur.access = basicFields[5].v; cur.accessShort = shortOf(basicFields[5].v); cur.dialyzer = basicFields[8].v; cur.dryWt = basicFields[10].v; persist(); }
-      closeModal('basicModal'); openPatient(activePatientId); showToast('基本信息已保存');
+      if (cur) {
+        cur.name = name; cur.access = b.access; cur.accessShort = shortOf(b.access);
+        cur.dryWt = b.dryWt; cur.date = b.date || cur.date; cur.summary = summary;
+        cur.meta = [b.sex, b.age ? b.age + '岁' : '', b.freq].filter(Boolean).join(' · ');
+        cur.basic = b;
+        persist();
+      }
+      closeModal('basicModal'); renderPatients(); renderReminders(); openPatient(activePatientId); showToast('基本信息已保存');
     }
 
     function openDrugModal(pickMode) { drugPickMode = pickMode; renderDrugs(); document.getElementById('drugModal').classList.remove('hidden'); }
@@ -845,14 +910,16 @@
     }
 
     function openReminderModal() {
-      document.getElementById('remPatient').innerHTML = state.patients.map(p => `<option value="${p.id}">${p.name}（${p.id}）</option>`).join('');
+      if (!state.patients.length) { showToast('请先新建患者档案'); return; }
+      document.getElementById('remPatient').innerHTML = state.patients.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
       document.getElementById('remText').value = '';
       document.getElementById('reminderModal').classList.remove('hidden');
     }
     function saveReminder() {
       const pid = document.getElementById('remPatient').value;
-      const p = state.patients.find(x => x.id === pid) || state.patients[0];
-      state.reminders.unshift({ id: Date.now(), pid: p.id, name: p.name, task: (document.getElementById('remText').value || '').trim() || '复查化验单', when: '计划', date: document.getElementById('remDate').value || '2026-12-26', done: false });
+      const p = state.patients.find(x => x.id === pid);
+      if (!p) return;
+      state.reminders.unshift({ id: Date.now(), pid: p.id, name: p.name, task: (document.getElementById('remText').value || '').trim() || '复查化验单', when: '计划', date: document.getElementById('remDate').value || '', done: false });
       persist(); renderReminders(); closeModal('reminderModal'); showToast('已添加复查提醒');
     }
 
