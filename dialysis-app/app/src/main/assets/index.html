@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>透析随访</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    :root {
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-ctrl: cubic-bezier(0.4, 0, 0.2, 1);
+      --bg: #ECF2F5;
+      --bg-mesh: radial-gradient(110% 60% at 85% -10%, rgba(27, 94, 117, 0.11), transparent 60%),
+                 radial-gradient(80% 50% at 10% 0%, rgba(15, 118, 110, 0.08), transparent 55%);
+      --surface: #FFFFFF;
+      --surface-2: #F4F8FA;
+      --surface-3: #E6EFF3;
+      --ink: #12242E;
+      --ink-2: #4A6270;
+      --ink-3: #7A919E;
+      --border: rgba(18, 36, 46, 0.09);
+      --sep: rgba(18, 36, 46, 0.07);
+      --rim: rgba(255, 255, 255, 0.92);
+      --accent: #1B5E75;
+      --accent-2: #247894;
+      --accent-soft: rgba(27, 94, 117, 0.10);
+      --teal: #0F766E;
+      --teal-soft: rgba(15, 118, 110, 0.11);
+      --ok: #157A4F;
+      --ok-bg: #EDF9F2;
+      --ok-bd: rgba(21, 122, 79, 0.20);
+      --warn: #B2560A;
+      --warn-bg: #FFF6EB;
+      --warn-bd: rgba(178, 86, 10, 0.22);
+      --high: #BD2E2E;
+      --high-bg: #FEF1F1;
+      --high-bd: rgba(189, 46, 46, 0.20);
+      --glass: rgba(242, 247, 250, 0.84);
+      --shadow-card: 0 1px 2px rgba(18, 36, 46, 0.05), 0 8px 24px -10px rgba(18, 36, 46, 0.08), inset 0 1px 0 var(--rim);
+      --shadow-float: 0 12px 32px -8px rgba(18, 36, 46, 0.16), 0 2px 6px rgba(18, 36, 46, 0.06);
+      --hero-bg: linear-gradient(135deg, #16495C 0%, #1F6880 55%, #165B5E 100%);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.force-light) {
+        --bg: #0B1216;
+        --bg-mesh: radial-gradient(110% 60% at 85% -10%, rgba(56, 189, 248, 0.10), transparent 60%),
+                   radial-gradient(80% 50% at 10% 0%, rgba(45, 212, 191, 0.07), transparent 55%);
+        --surface: #131E24;
+        --surface-2: #1A2830;
+        --surface-3: #22333D;
+        --ink: #EDF4F7;
+        --ink-2: #9BB0BC;
+        --ink-3: #69808E;
+        --border: rgba(255, 255, 255, 0.08);
+        --sep: rgba(255, 255, 255, 0.06);
+        --rim: rgba(255, 255, 255, 0.08);
+        --accent: #38A3C7;
+        --accent-2: #4DB8DB;
+        --accent-soft: rgba(56, 163, 199, 0.16);
+        --teal: #2DD4BF;
+        --teal-soft: rgba(45, 212, 191, 0.14);
+        --ok: #4ADE80;
+        --ok-bg: rgba(74, 222, 128, 0.10);
+        --ok-bd: rgba(74, 222, 128, 0.24);
+        --warn: #FBBF24;
+        --warn-bg: rgba(251, 191, 36, 0.10);
+        --warn-bd: rgba(251, 191, 36, 0.24);
+        --high: #F87171;
+        --high-bg: rgba(248, 113, 113, 0.11);
+        --high-bd: rgba(248, 113, 113, 0.25);
+        --glass: rgba(15, 24, 29, 0.84);
+        --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 26px -12px rgba(0, 0, 0, 0.50), inset 0 1px 0 var(--rim);
+        --shadow-float: 0 16px 40px -8px rgba(0, 0, 0, 0.65);
+        --hero-bg: linear-gradient(135deg, #123645 0%, #194E61 55%, #124447 100%);
+      }
+    }
+
+    html, body { margin: 0; padding: 0; min-height: 100%; background: var(--bg); background-image: var(--bg-mesh); background-attachment: fixed; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", system-ui, sans-serif; -webkit-font-smoothing: antialiased; font-size: 14px; line-height: 1.5; }
+    button, input, select { font: inherit; color: inherit; }
+    button { border: 0; background: none; padding: 0; cursor: pointer; }
+    .hidden { display: none !important; }
+    .num { font-variant-numeric: tabular-nums; }
+    .tap { transition: transform 100ms var(--ease-ctrl), opacity 150ms var(--ease-ctrl); }
+    .tap:active { transform: scale(0.97); }
+
+    .app-wrap { max-width: 640px; margin: 0 auto; padding: 14px 16px calc(84px + env(safe-area-inset-bottom)); }
+    .stack { display: flex; flex-direction: column; gap: 16px; }
+    .stack-sm { display: flex; flex-direction: column; gap: 10px; }
+    .row { display: flex; align-items: center; }
+    .between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .min-w-0 { min-width: 0; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .nowrap { white-space: nowrap; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow-card); }
+    .pad { padding: 16px; }
+    .glass { background: var(--glass); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); }
+
+    /* Top back bar (detail only) */
+    .top-bar { position: sticky; top: 0; z-index: 20; padding: 10px 16px; border-bottom: 1px solid var(--sep); display: flex; align-items: center; justify-content: space-between; }
+    .back-btn { display: inline-flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 700; min-height: 36px; }
+
+    /* Hero */
+    .hero { background: var(--hero-bg); color: #fff; border-radius: 24px; padding: 18px; box-shadow: var(--shadow-float); position: relative; overflow: hidden; }
+    .hero-btn { padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.26); }
+    .hero-foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.16); font-size: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+    /* 3x2 Dock */
+    .dock { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 8px; padding: 18px 10px; }
+    .dock-item { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 44px; font-size: 12px; font-weight: 600; }
+    .dock-ico { width: 48px; height: 48px; border-radius: 15px; display: flex; align-items: center; justify-content: center; }
+
+    /* Inputs & Buttons */
+    .inp { width: 100%; background: var(--surface-2); color: var(--ink); border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; font-size: 13px; outline: none; }
+    .inp:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--surface); }
+    .btn-primary { width: 100%; padding: 13px 16px; border-radius: 18px; font-size: 14px; font-weight: 600; color: #fff; background: linear-gradient(180deg, var(--accent-2), var(--accent)); box-shadow: 0 8px 20px -6px rgba(27, 94, 117, 0.42); display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn-pill { padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+    /* 3x3 Core Grid */
+    .core-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .metric-tile { border-radius: 15px; padding: 10px; text-align: left; border: 1.5px solid var(--border); }
+    .range-bar { margin-top: 8px; height: 4px; border-radius: 99px; background: rgba(18,36,46,0.08); position: relative; overflow: hidden; }
+    .range-safe { position: absolute; top: 0; bottom: 0; left: 25%; right: 25%; border-radius: 99px; background: rgba(21,122,79,0.26); }
+    .range-dot { position: absolute; top: 0; bottom: 0; width: 8px; border-radius: 99px; }
+
+    /* Pills scroll */
+    .pills { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }
+    .pills::-webkit-scrollbar { display: none; }
+
+    /* Table */
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { text-align: left; color: var(--ink-3); font-weight: 500; padding: 8px 4px; border-bottom: 1px solid var(--sep); }
+    td { padding: 10px 4px; border-bottom: 1px solid var(--sep); }
+    .tr-num { text-align: right; }
+
+    /* List dividers */
+    .list-item { padding: 13px 16px; border-bottom: 1px solid var(--sep); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .list-item:last-child { border-bottom: 0; }
+
+    /* Bottom 2-tab bar */
+    .bottom-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; border-top: 1px solid var(--sep); padding: 8px 24px calc(8px + env(safe-area-inset-bottom)); display: flex; justify-content: space-around; }
+    .tab-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 44px; min-width: 72px; font-size: 11px; font-weight: 600; justify-content: center; }
+
+    /* Bottom Sheet Modal */
+    .modal-mask { position: fixed; inset: 0; z-index: 50; background: rgba(10,18,24,0.46); backdrop-filter: blur(6px); display: flex; align-items: flex-end; justify-content: center; }
+    .sheet { width: 100%; max-width: 540px; max-height: 82vh; background: var(--bg); color: var(--ink); border-radius: 26px 26px 0 0; overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow-float); }
+    .sheet-head { padding: 14px 16px; border-bottom: 1px solid var(--sep); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .sheet-body { padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .close-btn { width: 32px; height: 32px; border-radius: 999px; background: var(--surface-3); display: flex; align-items: center; justify-content: center; font-size: 13px; }
+
+    /* Toast */
+    .toast { position: fixed; left: 50%; bottom: 82px; transform: translateX(-50%); z-index: 70; background: rgba(18,36,46,0.92); color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+    @keyframes drawLine { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+    .anim-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: drawLine 600ms var(--ease-out) forwards; }
+  </style>
+</head>
+<body>
+
+  <!-- Detail Top Bar -->
+  <nav id="topNavBar" class="top-bar glass hidden">
+    <button onclick="handleBack()" class="back-btn tap">
+      <span style="color: var(--accent); font-size: 22px; line-height: 1;">‹</span>
+      <span>患者详情</span>
+    </button>
+  </nav>
+
+  <main class="app-wrap">
+
+    <!-- ==================== PAGE: HOME ==================== -->
+    <section id="page-home" class="stack">
+      <div class="hero">
+        <div class="between" style="align-items: flex-start;">
+          <div>
+            <div style="font-size: 12px; opacity: .82;" class="num" id="heroDate">透析工作台</div>
+            <div style="font-size: 20px; font-weight: 700; margin-top: 2px;">今天有 <span id="heroDue" class="num">3</span> 项复查待办</div>
+          </div>
+          <button onclick="openNewPatientModal()" class="hero-btn tap nowrap">＋ 新建档案</button>
+        </div>
+        <div class="hero-foot">
+          <span class="truncate" style="opacity: .88;" id="heroFocus">优先关注：示例甲（Hb 106↓ · P 1.94↑）</span>
+          <button onclick="openPatient(state.patients[0].id)" class="tap nowrap" style="color: #fff; font-weight: 600;">查看 ›</button>
+        </div>
+      </div>
+
+      <!-- 3x2 Dock -->
+      <div class="card dock">
+        <label class="dock-item tap">
+          <span class="dock-ico" style="background: var(--accent-soft); color: var(--accent);">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10.5" r="1.5"/><path d="m21 15-4.5-4.5L7 19"/></svg>
+          </span>
+          <span>相册导入</span>
+          <input id="photoPicker" type="file" accept="image/*" class="hidden" onchange="onPhotoPicked(this)" />
+        </label>
+
+        <button onclick="openDrugModal(false)" class="dock-item tap">
+          <span class="dock-ico" style="background: var(--warn-bg); color: var(--warn);">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14l-1.8 6.8a2 2 0 0 1-1.9 1.5H8.7a2 2 0 0 1-1.9-1.5Z"/><path d="M12 7v10M9 12h6"/><path d="M14 4l3 4"/></svg>
+          </span>
+          <span>药物库</span>
+        </button>
+
+        <button onclick="openReminderModal()" class="dock-item tap">
+          <span class="dock-ico" style="background: var(--teal-soft); color: var(--teal);">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M9 15l2 2 4-4"/></svg>
+          </span>
+          <span>复查提醒</span>
+        </button>
+
+        <button onclick="openCalcModal()" class="dock-item tap">
+          <span class="dock-ico" style="background: var(--accent-soft); color: var(--accent);">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg>
+          </span>
+          <span>临床计算器</span>
+        </button>
+
+        <button onclick="openNewPatientModal()" class="dock-item tap">
+          <span class="dock-ico" style="background: var(--ok-bg); color: var(--ok);">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.5"/><path d="M3.5 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><path d="M19 8v6M16 11h6"/></svg>
+          </span>
+          <span>新建档案</span>
+        </button>
+
+        <button onclick="goTab('patients')" class="dock-item tap">
+          <span class="dock-ico" style="background: var(--surface-2); color: var(--ink-2);">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><path d="M16 7.5a3 3 0 0 1 0 5.5"/><path d="M19 19c0-2.4-1.5-4.3-3.8-5"/></svg>
+          </span>
+          <span>全部患者</span>
+        </button>
+      </div>
+
+      <!-- Reminders -->
+      <div class="stack-sm">
+        <div class="between" style="padding: 0 2px;">
+          <h3 style="margin: 0; font-size: 16px; font-weight: 700;">复查待办</h3>
+          <button onclick="openReminderModal()" class="tap" style="font-size: 12px; font-weight: 600; color: var(--accent);">＋ 新增提醒</button>
+        </div>
+        <div id="reminderList" class="card" style="overflow: hidden;"></div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE: PATIENTS ==================== -->
+    <section id="page-patients" class="stack hidden">
+      <div class="row" style="gap: 8px;">
+        <input id="pSearch" class="inp" style="background: var(--surface);" placeholder="搜索姓名、编号、通路或异常指标" oninput="renderPatients()" />
+        <button onclick="openNewPatientModal()" class="btn-pill tap" style="background: var(--accent); color: #fff; padding: 10px 14px; border-radius: 12px;">＋ 新建档案</button>
+      </div>
+      <div id="pFilterBar" class="pills">
+        <button data-pf="all" onclick="setPFilter('all')" class="btn-pill tap">全部</button>
+        <button data-pf="abnormal" onclick="setPFilter('abnormal')" class="btn-pill tap">需关注</button>
+        <button data-pf="normal" onclick="setPFilter('normal')" class="btn-pill tap">指标稳定</button>
+      </div>
+      <div id="patientCards" class="stack-sm"></div>
+    </section>
+
+    <!-- ==================== PAGE: PATIENT DETAIL ==================== -->
+    <section id="page-detail" class="stack hidden">
+      <!-- Profile Card -->
+      <div class="card pad between" style="align-items: flex-start;">
+        <div class="row min-w-0" style="gap: 12px;">
+          <div id="dAvatar" style="width: 48px; height: 48px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; flex-shrink: 0;">甲</div>
+          <div class="min-w-0">
+            <div class="row" style="gap: 8px; flex-wrap: wrap;">
+              <span id="dName" style="font-size: 18px; font-weight: 700;">示例甲</span>
+              <span id="dAccessPill" style="padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--teal-soft); color: var(--teal);">AVF</span>
+            </div>
+            <div id="dMeta" class="num" style="font-size: 12px; color: var(--ink-2); margin-top: 2px;">SYNTH-01</div>
+            <div id="dSub" class="truncate" style="font-size: 12px; color: var(--ink-3); margin-top: 2px;"></div>
+          </div>
+        </div>
+        <button onclick="openBasicModal()" aria-label="编辑基本信息" class="tap" style="width: 40px; height: 40px; border-radius: 13px; background: var(--surface-2); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </button>
+      </div>
+
+      <!-- Category Pills (No 症状) -->
+      <div id="catBar" class="pills">
+        <button data-cat="化验" onclick="switchCat('化验')" class="btn-pill tap">化验</button>
+        <button data-cat="基本" onclick="switchCat('基本')" class="btn-pill tap">基本</button>
+        <button data-cat="透析" onclick="switchCat('透析')" class="btn-pill tap">透析</button>
+        <button data-cat="用药" onclick="switchCat('用药')" class="btn-pill tap">用药</button>
+      </div>
+
+      <!-- SUB: 化验 -->
+      <div id="panel-化验" class="stack">
+        <button onclick="openEntryModal(true)" class="btn-primary tap">＋ 识别或录入化验单</button>
+
+        <!-- 3x3 Core Grid -->
+        <div class="card pad stack-sm">
+          <div class="between">
+            <h3 style="margin: 0; font-size: 15px; font-weight: 700;">核心指标概览</h3>
+            <button onclick="toggleReasonBox()" class="tap" style="font-size: 12px; font-weight: 600; color: var(--accent);">指标解读</button>
+          </div>
+          <div id="coreGrid" class="core-grid"></div>
+          <div id="reasonBox" class="hidden" style="border-radius: 15px; padding: 12px; background: var(--surface-2); border: 1px solid var(--border); font-size: 12px;">
+            <div class="between" style="margin-bottom: 4px;">
+              <strong id="reasonTitle"></strong>
+              <button onclick="document.getElementById('reasonBox').classList.add('hidden')" class="tap" style="color: var(--ink-3); font-size: 12px;">收起</button>
+            </div>
+            <div id="reasonBody" style="color: var(--ink-2); line-height: 1.6;"></div>
+          </div>
+        </div>
+
+        <!-- Comparison Table -->
+        <div class="card pad stack-sm">
+          <div class="between">
+            <h3 style="margin: 0; font-size: 15px; font-weight: 700;">化验对比</h3>
+            <div style="display: inline-flex; padding: 2px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border);">
+              <button id="cmpAllBtn" onclick="setCmpFilter('all')" class="btn-pill tap" style="padding: 4px 10px;">全部指标</button>
+              <button id="cmpAbnBtn" onclick="setCmpFilter('abnormal')" class="btn-pill tap" style="padding: 4px 10px;">仅看异常</button>
+            </div>
+          </div>
+          <div style="overflow-x: auto;">
+            <table>
+              <thead><tr><th>项目 / 单位</th><th class="tr-num num">12-23</th><th class="tr-num num">11-22</th><th class="tr-num num">10-22</th></tr></thead>
+              <tbody id="cmpBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Trend Chart -->
+        <div class="card pad stack-sm">
+          <div class="between" style="align-items: flex-start;">
+            <div>
+              <div id="trendTitle" style="font-size: 15px; font-weight: 700;" class="num">血红蛋白 · g/L</div>
+              <div id="trendMeta" style="font-size: 12px; color: var(--teal); font-weight: 600; margin-top: 2px;" class="num"></div>
+            </div>
+            <span id="trendRefBadge" class="num nowrap" style="padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--ok-bg); color: var(--ok);"></span>
+          </div>
+          <div id="trendSvgWrap"></div>
+          <div class="between num" style="font-size: 11px; color: var(--ink-3);"><span>2026-10-22</span><span>2026-11-22</span><span>2026-12-23</span></div>
+        </div>
+
+        <!-- Record Details -->
+        <div class="stack-sm">
+          <h3 style="margin: 0; font-size: 15px; font-weight: 700; padding: 0 2px;">记录明细</h3>
+          <div id="recordList" class="stack-sm"></div>
+        </div>
+      </div>
+
+      <!-- SUB: 基本 -->
+      <div id="panel-基本" class="hidden">
+        <div class="card" style="overflow: hidden;">
+          <div class="list-item"><strong style="font-size: 14px;">基本信息</strong><button onclick="openBasicModal()" class="tap" style="font-size: 12px; font-weight: 600; color: var(--accent);">修改</button></div>
+          <div id="basicSummaryRows"></div>
+        </div>
+      </div>
+
+      <!-- SUB: 透析 -->
+      <div id="panel-透析" class="hidden">
+        <div class="card pad stack-sm">
+          <div class="between"><strong style="font-size: 14px;">当前透析处方</strong><button onclick="openCalcModal()" class="tap" style="font-size: 12px; font-weight: 600; color: var(--accent);">计算 Kt/V ›</button></div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px;">
+            <div style="background: var(--surface-2); border-radius: 14px; padding: 12px;"><div style="color: var(--ink-3);">透析频率</div><div style="font-weight: 700; margin-top: 4px;">每周 3 次 · 4h/次</div></div>
+            <div style="background: var(--surface-2); border-radius: 14px; padding: 12px;"><div style="color: var(--ink-3);">干体重</div><div id="dialDryWt" class="num" style="font-weight: 700; margin-top: 4px;">63.5 kg</div></div>
+            <div style="background: var(--surface-2); border-radius: 14px; padding: 12px;"><div style="color: var(--ink-3);">透析器</div><div id="dialModel" style="font-weight: 700; margin-top: 4px;">FX80</div></div>
+            <div style="background: var(--surface-2); border-radius: 14px; padding: 12px;"><div style="color: var(--ink-3);">抗凝方案</div><div style="font-weight: 700; margin-top: 4px;">低分子肝素 4000 IU</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB: 用药 -->
+      <div id="panel-用药" class="hidden">
+        <div class="card" style="overflow: hidden;">
+          <div class="list-item"><strong style="font-size: 14px;">当前用药</strong><button onclick="openDrugModal(true)" class="tap" style="font-size: 12px; font-weight: 600; color: var(--accent);">＋ 从药物库添加</button></div>
+          <div id="patientMedsList"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom 2-Tab Bar -->
+  <nav id="bottomTabs" class="bottom-bar glass">
+    <button id="btHome" onclick="goTab('home')" class="tab-btn tap">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      <span>首页</span>
+    </button>
+    <button id="btPatients" onclick="goTab('patients')" class="tab-btn tap">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3.5"/><path d="M3 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><path d="M16 7.5a3 3 0 0 1 0 5.5"/><path d="M19 19c0-2.4-1.5-4.3-3.8-5"/></svg>
+      <span>患者</span>
+    </button>
+  </nav>
+
+  <!-- MODAL: LAB ENTRY / DETAIL -->
+  <div id="entryModal" class="modal-mask hidden">
+    <div class="sheet">
+      <div class="sheet-head glass">
+        <div><div id="modalRecordTitle" style="font-weight: 700;">月度化验</div><div id="modalModeText" style="font-size: 12px; color: var(--ink-2);">已保存 · 点击结果看原因</div></div>
+        <div class="row" style="gap: 8px;">
+          <button id="modalSaveToggle" onclick="toggleModalEdit()" class="btn-pill tap" style="background: var(--accent); color: #fff;">修改</button>
+          <button onclick="closeModal('entryModal')" class="close-btn tap">✕</button>
+        </div>
+      </div>
+      <div id="modalRows" class="sheet-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: BASIC / NEW PATIENT -->
+  <div id="basicModal" class="modal-mask hidden">
+    <div class="sheet">
+      <div class="sheet-head glass">
+        <div id="basicModalTitle" style="font-weight: 700;">新建档案</div>
+        <div class="row" style="gap: 8px;">
+          <button onclick="saveBasicModal()" class="btn-pill tap" style="background: var(--accent); color: #fff;">保存</button>
+          <button onclick="closeModal('basicModal')" class="close-btn tap">✕</button>
+        </div>
+      </div>
+      <div id="basicForm" class="sheet-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: DRUG LIBRARY -->
+  <div id="drugModal" class="modal-mask hidden">
+    <div class="sheet">
+      <div class="sheet-head glass">
+        <div style="font-weight: 700;">透析常用药物库</div>
+        <button onclick="closeModal('drugModal')" class="close-btn tap">✕</button>
+      </div>
+      <div class="sheet-body">
+        <input id="drugSearch" class="inp" style="background: var(--surface);" placeholder="搜索药名、分类或用途" oninput="renderDrugs()" />
+        <div id="drugList" class="stack-sm"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REMINDER -->
+  <div id="reminderModal" class="modal-mask hidden">
+    <div class="sheet">
+      <div class="sheet-head glass">
+        <div style="font-weight: 700;">新增复查提醒</div>
+        <div class="row" style="gap: 8px;">
+          <button onclick="saveReminder()" class="btn-pill tap" style="background: var(--accent); color: #fff;">保存</button>
+          <button onclick="closeModal('reminderModal')" class="close-btn tap">✕</button>
+        </div>
+      </div>
+      <div class="sheet-body">
+        <label class="between"><span style="width: 56px; color: var(--ink-2);">患者</span><select id="remPatient" class="inp" style="flex: 1;"></select></label>
+        <label class="between"><span style="width: 56px; color: var(--ink-2);">事项</span><input id="remText" class="inp" style="flex: 1;" placeholder="如：复查血常规与铁四项" /></label>
+        <label class="between"><span style="width: 56px; color: var(--ink-2);">日期</span><input id="remDate" type="date" value="2026-12-26" class="inp num" style="flex: 1;" /></label>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CALCULATOR -->
+  <div id="calcModal" class="modal-mask hidden">
+    <div class="sheet">
+      <div class="sheet-head glass">
+        <div style="font-weight: 700;">透析临床计算器</div>
+        <button onclick="closeModal('calcModal')" class="close-btn tap">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div class="card pad stack-sm">
+          <strong>URR &amp; 估算 spKt/V（Daugirdas）</strong>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px;">
+            <label>透前尿素 (mmol/L)<input id="cBunPre" type="number" step="0.1" value="24.5" oninput="runCalc()" class="inp num" style="margin-top: 4px;" /></label>
+            <label>透后尿素 (mmol/L)<input id="cBunPost" type="number" step="0.1" value="7.2" oninput="runCalc()" class="inp num" style="margin-top: 4px;" /></label>
+            <label>超滤量 UF (L)<input id="cUf" type="number" step="0.1" value="2.4" oninput="runCalc()" class="inp num" style="margin-top: 4px;" /></label>
+            <label>透后体重 W (kg)<input id="cWt" type="number" step="0.1" value="63.5" oninput="runCalc()" class="inp num" style="margin-top: 4px;" /></label>
+          </div>
+          <div class="between num" style="background: var(--ok-bg); color: var(--ok); padding: 10px 12px; border-radius: 12px;">
+            <span>URR <strong id="outUrr">70.6%</strong></span>
+            <span>spKt/V <strong id="outKtv">1.45</strong></span>
+          </div>
+        </div>
+        <div class="card pad stack-sm">
+          <strong>白蛋白校正血钙</strong>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px;">
+            <label>实测血钙 (mmol/L)<input id="cCa" type="number" step="0.01" value="2.12" oninput="runCalc()" class="inp num" style="margin-top: 4px;" /></label>
+            <label>白蛋白 Alb (g/L)<input id="cAlb" type="number" step="0.1" value="36.0" oninput="runCalc()" class="inp num" style="margin-top: 4px;" /></label>
+          </div>
+          <div class="between num" style="background: var(--accent-soft); color: var(--accent); padding: 10px 12px; border-radius: 12px;">
+            <span>校正血钙</span><strong id="outCa">2.20 mmol/L</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const STORE_KEY = 'dialysis_reader_app_v1';
+    const defaultState = {
+      patients: [
+        { id: 'P001', name: '示例甲', meta: 'SYNTH-01 · 周一、三、五 · 上午', access: '左前臂自体动静脉内瘘（AVF）', accessShort: 'AVF', dryWt: '63.5', dialyzer: 'FX80', status: 'abnormal', summary: 'Hb 106↓ · P 1.94↑', date: '12-23' },
+        { id: 'P002', name: '示例乙', meta: 'SYNTH-02 · 周二、四、六 · 下午', access: '长期导管（TCC · 右颈内静脉）', accessShort: 'TCC', dryWt: '54.0', dialyzer: 'FX60', status: 'abnormal', summary: 'K⁺ 5.82↑ · Alb 34.2↓', date: '12-22' },
+        { id: 'P003', name: '示例丙', meta: 'SYNTH-03 · 周一、三、五 · 下午', access: '左肘部/上臂自体动静脉内瘘（AVF）', accessShort: 'AVF', dryWt: '68.2', dialyzer: 'FX80', status: 'normal', summary: '核心指标均达标', date: '12-21' },
+        { id: 'P004', name: '示例丁', meta: 'SYNTH-04 · 周二、四、六 · 上午', access: '左上肢人工血管内瘘（AVG）', accessShort: 'AVG', dryWt: '51.5', dialyzer: 'F60S', status: 'abnormal', summary: 'Hb 98↓ · Ca 2.01↓', date: '12-20' }
+      ],
+      reminders: [
+        { id: 1, pid: 'P001', name: '示例甲', task: '核对本月化验报告', when: '今天', date: '2026-12-23', done: false },
+        { id: 2, pid: 'P002', name: '示例乙', task: '复查血钾与白蛋白', when: '明天', date: '2026-12-24', done: false },
+        { id: 3, pid: 'P004', name: '示例丁', task: '整理透析记录与干体重', when: '3天后', date: '2026-12-26', done: false }
+      ],
+      patientMeds: [
+        { name: '重组人促红素（EPO）', dose: '10000 IU · 每周1次 · 皮下' },
+        { name: '碳酸司维拉姆', dose: '0.8 g · 每日3次 · 随餐' },
+        { name: '低分子肝素', dose: '4000 IU · 透析前单次' }
+      ],
+      metrics: [
+        { key: 'Hb', label: '血红蛋白', value: '106', unit: 'g/L', ref: '115–150', refMin: 115, refMax: 150, pos: 16, status: '偏低', state: 'warn', arrow: '↓', series: [102, 109, 106], causes: '• 促红细胞生成素（EPO）生成不足\n• 缺铁、叶酸或维生素 B12 缺乏\n• 急/慢性失血（消化道、管路残血）\n• 慢性炎症或骨髓造血抑制' },
+        { key: 'P', label: '血磷', value: '1.94', unit: 'mmol/L', ref: '1.13–1.78', refMin: 1.13, refMax: 1.78, pos: 88, status: '偏高', state: 'high', arrow: '↑', series: [1.72, 1.85, 1.94], causes: '• 肾排磷减少（慢性肾脏病）\n• 高磷饮食或磷结合剂剂量不足\n• 甲状旁腺功能减退或维生素 D 过量' },
+        { key: 'Ca', label: '血钙', value: '—', unit: 'mmol/L', ref: '2.10–2.50', refMin: 2.1, refMax: 2.5, pos: 50, status: '待录', state: 'idle', arrow: '', series: [2.25, 2.28, 2.24], causes: '• 升高：甲旁亢、维生素 D 中毒\n• 降低：低白蛋白血症、慢性肾病、低维D' },
+        { key: 'iPTH', label: 'iPTH', value: '—', unit: 'pg/mL', ref: '150–600', refMin: 150, refMax: 600, pos: 50, status: '待录', state: 'idle', arrow: '', series: [310, 340, 325], causes: '• 升高：继发性甲旁亢、低钙高磷刺激\n• 降低：过度抑制、含钙磷结合剂过量' },
+        { key: 'K', label: '血钾', value: '4.5', unit: 'mmol/L', ref: '3.5–5.3', refMin: 3.5, refMax: 5.3, pos: 54, status: '达标', state: 'ok', arrow: '', series: [4.8, 4.6, 4.5], causes: '• 升高：肾排泄减少、酸中毒、溶血、高钾饮食\n• 降低：摄入不足、呕吐腹泻、透析清除过多' },
+        { key: 'Alb', label: '白蛋白', value: '36', unit: 'g/L', ref: '35–50', refMin: 35, refMax: 50, pos: 34, status: '达标', state: 'ok', arrow: '', series: [34, 35, 36], causes: '• 降低：蛋白摄入不足、合成减少、蛋白丢失、炎症消耗' },
+        { key: 'Fer', label: '铁蛋白', value: '—', unit: 'ng/mL', ref: '200–500', refMin: 200, refMax: 500, pos: 50, status: '待录', state: 'idle', arrow: '', series: [280, 300, 290], causes: '• 降低：铁储备不足\n• 升高：铁剂过量、急性/慢性炎症' },
+        { key: 'TSAT', label: 'TSAT', value: '—', unit: '%', ref: '20–50%', refMin: 20, refMax: 50, pos: 50, status: '待录', state: 'idle', arrow: '', series: [28, 26, 27], causes: '• 降低：绝对或功能性缺铁\n• 升高：铁负荷过重' },
+        { key: 'KtV', label: 'Kt/V', value: '—', unit: '', ref: '≥1.2', refMin: 1.2, refMax: 1.8, pos: 50, status: '待录', state: 'idle', arrow: '', series: [1.32, 1.35, 1.34], causes: '• 偏低：血流量不足、通路再循环、透析时长不足' }
+      ]
+    };
+
+    let state = (() => {
+      try { const raw = localStorage.getItem(STORE_KEY); return raw ? JSON.parse(raw) : structuredClone(defaultState); }
+      catch { return JSON.parse(JSON.stringify(defaultState)); }
+    })();
+    function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {} }
+
+    const drugs = [
+      { name: '碳酸司维拉姆', cat: '磷结合剂', use: '高磷血症 · 随餐整片吞服，不含钙' },
+      { name: '重组人促红素（EPO）', cat: '肾性贫血', use: '纠正 Hb 偏低 · 监测血压与涨幅' },
+      { name: '蔗糖铁注射液', cat: '铁剂', use: '绝对或功能性缺铁 · 透析管路缓慢静滴' },
+      { name: '骨化三醇 / 帕立骨化醇', cat: '活性维D', use: '继发性甲旁亢 · 监测钙、磷、iPTH' },
+      { name: '西那卡塞', cat: '拟钙剂', use: '顽固性甲旁亢 · 餐中或餐后服用' },
+      { name: '低分子肝素', cat: '抗凝剂', use: '透析常规抗凝 · 按体重调整剂量' },
+      { name: '环硅酸锆钠', cat: '降钾药', use: '高钾血症 · 透析间期控钾' }
+    ];
+    const records = [
+      { title: '月度化验', date: '2026-12-23', tag: '化验 · 透析前' },
+      { title: '月度化验', date: '2026-11-22', tag: '化验 · 透析前' },
+      { title: '月度化验', date: '2026-10-22', tag: '化验 · 透析前' }
+    ];
+    const vascularAccessGroups = [
+      { group: '自体动静脉内瘘（AVF）· 首选长期', options: ['左前臂自体动静脉内瘘（AVF）', '右前臂自体动静脉内瘘（AVF）', '左肘部/上臂自体动静脉内瘘（AVF）', '右肘部/上臂自体动静脉内瘘（AVF）'] },
+      { group: '移植物动静脉内瘘（AVG）', options: ['左上肢人工血管内瘘（AVG）', '右上肢人工血管内瘘（AVG）', '下肢人工血管内瘘（AVG）'] },
+      { group: '中心静脉导管（CVC）· 长期/临时', options: ['长期导管（TCC · 右颈内静脉）', '长期导管（TCC · 左颈内静脉）', '临时导管（NCC · 颈内静脉）', '临时导管（NCC · 股静脉）', '临时导管（NCC · 锁骨下静脉）'] }
+    ];
+    const basicFields = [
+      { k: '姓名', v: '示例甲' }, { k: '性别', v: '男' }, { k: '年龄', v: '62' }, { k: '首次透析时间', v: '2023-04-12' },
+      { k: '日期', v: '2026-12-20' }, { k: '血管通路', v: '左前臂自体动静脉内瘘（AVF）' }, { k: '临床表现/体征', v: '无水肿，心率齐' },
+      { k: '实际透析频率', v: '每周 3 次 · 4h/次' }, { k: '透析器型号', v: 'FX80' }, { k: '抗凝剂', v: '低分子肝素 4000 IU' }, { k: '干体重（kg）', v: '63.5' }
+    ];
+
+    let currentView = 'home', pFilter = 'all', cmpFilter = 'all', activeMetric = 'Hb', activePatientId = 'P001', modalEditing = false, isCreatingPatient = false, drugPickMode = false;
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.remove('hidden');
+      clearTimeout(window._tt); window._tt = setTimeout(() => t.classList.add('hidden'), 2000);
+    }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function anyModalOpen() {
+      for (const id of ['entryModal', 'basicModal', 'drugModal', 'reminderModal', 'calcModal']) {
+        if (!document.getElementById(id).classList.contains('hidden')) return id;
+      }
+      return null;
+    }
+    window.handleAndroidBack = () => {
+      const m = anyModalOpen();
+      if (m) { closeModal(m); return true; }
+      if (currentView === 'detail') { goTab('patients'); return true; }
+      if (currentView === 'patients') { goTab('home'); return true; }
+      return false;
+    };
+    function handleBack() { goTab('patients'); }
+
+    function onPhotoPicked(input) {
+      if (!input.files || !input.files[0]) return;
+      input.value = '';
+      openEntryModal(true, '新导入化验单');
+      showToast('已载入照片，可核对并保存');
+    }
+
+    function goTab(tab) {
+      currentView = tab;
+      document.getElementById('page-home').classList.toggle('hidden', tab !== 'home');
+      document.getElementById('page-patients').classList.toggle('hidden', tab !== 'patients');
+      document.getElementById('page-detail').classList.add('hidden');
+      document.getElementById('topNavBar').classList.add('hidden');
+      document.getElementById('bottomTabs').classList.remove('hidden');
+      document.getElementById('btHome').style.color = tab === 'home' ? 'var(--accent)' : 'var(--ink-3)';
+      document.getElementById('btPatients').style.color = tab === 'patients' ? 'var(--accent)' : 'var(--ink-3)';
+      renderReminders(); renderPatients();
+    }
+
+    function openPatient(id) {
+      currentView = 'detail'; activePatientId = id;
+      const p = state.patients.find(x => x.id === id) || state.patients[0];
+      basicFields[0].v = p.name; basicFields[5].v = p.access; basicFields[8].v = p.dialyzer; basicFields[10].v = p.dryWt;
+      document.getElementById('dAvatar').textContent = p.name.slice(-1);
+      document.getElementById('dName').textContent = p.name;
+      document.getElementById('dAccessPill').textContent = p.accessShort || 'AVF';
+      document.getElementById('dMeta').textContent = p.meta;
+      document.getElementById('dSub').textContent = `${p.access} · 干体重 ${p.dryWt} kg · ${p.dialyzer}`;
+      document.getElementById('dialDryWt').textContent = p.dryWt + ' kg';
+      document.getElementById('dialModel').textContent = p.dialyzer;
+      document.getElementById('page-home').classList.add('hidden');
+      document.getElementById('page-patients').classList.add('hidden');
+      document.getElementById('page-detail').classList.remove('hidden');
+      document.getElementById('bottomTabs').classList.add('hidden');
+      document.getElementById('topNavBar').classList.remove('hidden');
+      renderBasicSummary(); renderPatientMeds(); switchCat('化验');
+    }
+
+    function toggleReminderDone(id, ev) {
+      ev.stopPropagation();
+      const r = state.reminders.find(x => x.id === id);
+      if (r) { r.done = !r.done; persist(); }
+      renderReminders();
+    }
+    function renderReminders() {
+      document.getElementById('heroDue').textContent = state.reminders.filter(r => !r.done).length;
+      document.getElementById('reminderList').innerHTML = state.reminders.map(r => `
+        <div onclick="openPatient('${r.pid}')" class="list-item" style="cursor: pointer;">
+          <div class="row min-w-0" style="gap: 12px;">
+            <button onclick="toggleReminderDone(${r.id}, event)" class="tap" style="width: 24px; height: 24px; border-radius: 99px; border: 1.5px solid ${r.done ? 'var(--ok)' : 'var(--border)'}; background: ${r.done ? 'var(--ok)' : 'var(--surface-2)'}; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${r.done ? '✓' : ''}</button>
+            <div class="min-w-0" style="${r.done ? 'opacity:.45;text-decoration:line-through;' : ''}">
+              <div class="truncate" style="font-weight: 700;">${r.name}　${r.task}</div>
+              <div class="num" style="font-size: 12px; color: var(--ink-2);">${r.when} · ${r.date}</div>
+            </div>
+          </div>
+          <span style="opacity: .35;">›</span>
+        </div>
+      `).join('');
+    }
+
+    function setPFilter(f) {
+      pFilter = f;
+      document.querySelectorAll('#pFilterBar button').forEach(b => {
+        const a = b.dataset.pf === f;
+        b.style.background = a ? 'var(--accent)' : 'var(--surface)';
+        b.style.color = a ? '#fff' : 'var(--ink-2)';
+        b.style.border = a ? '1px solid var(--accent)' : '1px solid var(--border)';
+      });
+      renderPatients();
+    }
+    function renderPatients() {
+      const q = (document.getElementById('pSearch').value || '').trim().toLowerCase();
+      const list = state.patients.filter(p => (pFilter === 'all' || p.status === pFilter) && (!q || [p.name, p.meta, p.access, p.summary].some(s => s.toLowerCase().includes(q))));
+      document.getElementById('patientCards').innerHTML = list.map(p => `
+        <button onclick="openPatient('${p.id}')" class="card pad between tap" style="width: 100%; text-align: left;">
+          <div class="row min-w-0" style="gap: 12px;">
+            <div style="width: 44px; height: 44px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0;">${p.name.slice(-1)}</div>
+            <div class="min-w-0">
+              <div class="row" style="gap: 6px;">
+                <span style="font-weight: 700;">${p.name}</span>
+                <span style="padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 600; background: ${p.status === 'abnormal' ? 'var(--warn-bg)' : 'var(--ok-bg)'}; color: ${p.status === 'abnormal' ? 'var(--warn)' : 'var(--ok)'};">${p.status === 'abnormal' ? '需关注' : '稳定'}</span>
+                <span style="font-size: 11px; color: var(--ink-3);">${p.accessShort}</span>
+              </div>
+              <div class="truncate num" style="font-size: 12px; color: var(--ink-2); margin-top: 2px;">${p.dryWt}kg · ${p.summary}</div>
+            </div>
+          </div>
+          <div style="text-align: right; flex-shrink: 0;">
+            <div class="num" style="font-size: 11px; color: var(--ink-3);">${p.date}</div>
+            <div style="opacity: .35;">›</div>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    function switchCat(cat) {
+      document.querySelectorAll('#catBar button').forEach(b => {
+        const a = b.dataset.cat === cat;
+        b.style.background = a ? 'var(--accent)' : 'var(--surface)';
+        b.style.color = a ? '#fff' : 'var(--ink)';
+        b.style.border = a ? '1px solid var(--accent)' : '1px solid var(--border)';
+      });
+      ['化验', '基本', '透析', '用药'].forEach(c => document.getElementById('panel-' + c).classList.toggle('hidden', c !== cat));
+    }
+
+    function renderCoreGrid() {
+      document.getElementById('coreGrid').innerHTML = state.metrics.map(m => {
+        const bg = m.state === 'warn' ? 'var(--warn-bg)' : m.state === 'high' ? 'var(--high-bg)' : m.state === 'ok' ? 'var(--ok-bg)' : 'var(--surface-2)';
+        const bd = m.state === 'warn' ? 'var(--warn-bd)' : m.state === 'high' ? 'var(--high-bd)' : m.state === 'ok' ? 'var(--ok-bd)' : 'var(--border)';
+        const sc = m.state === 'warn' ? 'var(--warn)' : m.state === 'high' ? 'var(--high)' : m.state === 'ok' ? 'var(--ok)' : 'var(--ink-3)';
+        const sel = m.key === activeMetric;
+        return `
+          <button onclick="selectMetric('${m.key}', true)" class="metric-tile tap" style="background: ${bg}; border-color: ${sel ? 'var(--accent)' : bd};">
+            <div class="between" style="font-size: 11px;"><span class="truncate" style="font-weight: 600;">${m.label}</span><span style="color: ${sc}; font-weight: 700;">${m.status}</span></div>
+            <div class="num" style="font-size: 19px; font-weight: 700; margin-top: 6px; line-height: 1;">${m.value}<span style="font-size: 12px; color: ${sc};">${m.arrow}</span></div>
+            ${m.value !== '—'
+              ? `<div class="range-bar"><div class="range-safe"></div><div class="range-dot" style="left: calc(${m.pos}% - 4px); background: ${sc};"></div></div>`
+              : `<div class="truncate num" style="font-size: 10px; color: var(--ink-3); margin-top: 6px;">${m.ref}</div>`
+            }
+          </button>
+        `;
+      }).join('');
+    }
+    function selectMetric(key, showReason) {
+      activeMetric = key;
+      const m = state.metrics.find(x => x.key === key) || state.metrics[0];
+      if (showReason) {
+        document.getElementById('reasonBox').classList.remove('hidden');
+        document.getElementById('reasonTitle').textContent = `${m.label}（${m.value}${m.unit ? ' ' + m.unit : ''}）· 目标 ${m.ref}`;
+        document.getElementById('reasonBody').innerHTML = m.causes.replace(/\n/g, '<br/>');
+      }
+      renderCoreGrid(); renderTrend(m); renderCmp();
+    }
+    function toggleReasonBox() {
+      const box = document.getElementById('reasonBox');
+      if (box.classList.contains('hidden')) selectMetric(activeMetric, true); else box.classList.add('hidden');
+    }
+    function setCmpFilter(f) {
+      cmpFilter = f;
+      document.getElementById('cmpAllBtn').style.background = f === 'all' ? 'var(--accent)' : 'transparent';
+      document.getElementById('cmpAllBtn').style.color = f === 'all' ? '#fff' : 'var(--ink-2)';
+      document.getElementById('cmpAbnBtn').style.background = f === 'abnormal' ? 'var(--accent)' : 'transparent';
+      document.getElementById('cmpAbnBtn').style.color = f === 'abnormal' ? '#fff' : 'var(--ink-2)';
+      renderCmp();
+    }
+    function renderCmp() {
+      const rows = state.metrics.filter(m => m.value !== '—' && (cmpFilter === 'all' || m.state === 'warn' || m.state === 'high'));
+      document.getElementById('cmpBody').innerHTML = rows.map(m => {
+        const sel = m.key === activeMetric;
+        const sc = m.state === 'warn' ? 'var(--warn)' : m.state === 'high' ? 'var(--high)' : 'var(--ink)';
+        return `
+          <tr onclick="selectMetric('${m.key}', true)" style="cursor: pointer; ${sel ? 'background: var(--accent-soft);' : ''}">
+            <td><div style="font-weight: 700; color: ${sel ? 'var(--accent)' : 'var(--ink)'};">${m.label}</div><div style="font-size: 11px; color: var(--ink-3);">${m.unit}</div></td>
+            <td class="tr-num num" style="font-weight: 700; color: ${sc};">${m.series[2]} ${m.arrow}</td>
+            <td class="tr-num num" style="font-weight: 600;">${m.series[1]}</td>
+            <td class="tr-num num" style="color: var(--ink-2);">${m.series[0]}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+    function renderTrend(m) {
+      const vals = m.series, all = [...vals, m.refMin, m.refMax];
+      const min = Math.min(...all) * 0.96, max = Math.max(...all) * 1.04, span = max - min || 1;
+      const diff = +(vals[2] - vals[1]).toFixed(2);
+      const yOf = v => +(114 - ((v - min) / span) * 84).toFixed(1);
+      document.getElementById('trendTitle').textContent = `${m.label} · ${m.unit || '值'}`;
+      document.getElementById('trendMeta').textContent = `最新 ${vals[2]}　${diff >= 0 ? '↑ +' + diff : '↓ ' + diff}`;
+      document.getElementById('trendRefBadge').textContent = `目标 ${m.ref}`;
+      const pts = vals.map((v, i) => [18 + i * 162, yOf(v)]);
+      const line = pts.map(p => p.join(',')).join(' ');
+      const area = `${pts[0][0]},124 ${line} ${pts[2][0]},124`;
+      const bandTop = yOf(m.refMax), bandH = Math.max(8, yOf(m.refMin) - bandTop), last = pts[2];
+      document.getElementById('trendSvgWrap').innerHTML = `
+        <svg viewBox="0 0 360 132" style="width: 100%; height: 136px; overflow: visible;">
+          <defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--teal)" stop-opacity="0.22"/><stop offset="100%" stop-color="var(--teal)" stop-opacity="0"/></linearGradient></defs>
+          <rect x="10" y="${bandTop}" width="340" height="${bandH}" rx="6" fill="var(--ok-bg)" stroke="var(--ok-bd)" stroke-dasharray="3 3" stroke-width="0.8"/>
+          <polygon points="${area}" fill="url(#tg)"/>
+          <polyline pathLength="1" points="${line}" fill="none" stroke="var(--teal)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="anim-draw"/>
+          ${pts.map(([x, y], idx) => `<circle cx="${x}" cy="${y}" r="${idx === 2 ? 5.5 : 4}" fill="var(--surface)" stroke="var(--teal)" stroke-width="2.5"/>`).join('')}
+          <text x="${last[0] - 8}" y="${Math.max(16, last[1] - 11)}" text-anchor="end" fill="var(--ink)" font-size="12" font-weight="700" class="num">${vals[2]}</text>
+        </svg>
+      `;
+    }
+    function renderRecords() {
+      document.getElementById('recordList').innerHTML = records.map(r => `
+        <button onclick="openEntryModal(false, '${r.title} · ${r.date}')" class="card pad between tap" style="width: 100%; text-align: left;">
+          <div class="row min-w-0" style="gap: 12px;">
+            <div style="width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+            </div>
+            <div class="min-w-0"><div style="font-weight: 700;">${r.title}</div><div class="num" style="font-size: 12px; color: var(--ink-2);">${r.date} · ${r.tag}</div></div>
+          </div>
+          <span style="opacity: .35;">›</span>
+        </button>
+      `).join('');
+    }
+    function renderBasicSummary() {
+      document.getElementById('basicSummaryRows').innerHTML = basicFields.map(f => `<div class="list-item" style="font-size: 13px;"><span style="color: var(--ink-2);">${f.k}</span><strong>${f.v}</strong></div>`).join('');
+    }
+    function renderPatientMeds() {
+      document.getElementById('patientMedsList').innerHTML = state.patientMeds.map(m => `<div class="list-item" style="font-size: 13px;"><strong>${m.name}</strong><span style="color: var(--ink-2); font-size: 12px;">${m.dose}</span></div>`).join('');
+    }
+
+    function openEntryModal(editMode, title = '月度化验 · 2026-12-23') {
+      modalEditing = editMode;
+      document.getElementById('modalRecordTitle').textContent = title;
+      renderModalRows();
+      document.getElementById('entryModal').classList.remove('hidden');
+    }
+    function toggleModalEdit() {
+      modalEditing = !modalEditing;
+      if (!modalEditing) persist();
+      renderModalRows(); renderCoreGrid(); renderCmp();
+      showToast(modalEditing ? '已解锁修改' : '已保存，点击结果可看原因');
+    }
+    function renderModalRows() {
+      document.getElementById('modalModeText').textContent = modalEditing ? '编辑中 · 保存后可点击结果看原因' : '已保存 · 点击结果看原因';
+      document.getElementById('modalSaveToggle').textContent = modalEditing ? '保存' : '修改';
+      document.getElementById('modalRows').innerHTML = state.metrics.slice(0, 6).map((m, i) => `
+        <div class="card pad" style="padding: 12px;">
+          <div class="between">
+            <span style="font-size: 13px; font-weight: 700;">${m.label} <span style="color: var(--ink-3); font-weight: 400;">${m.unit}</span></span>
+            ${modalEditing
+              ? `<input value="${m.value === '—' ? '' : m.value}" placeholder="待录" oninput="state.metrics[${i}].value=this.value||'—'" class="inp num" style="width: 96px; text-align: right; font-weight: 700;" />`
+              : `<button onclick="document.getElementById('mr-${i}').classList.toggle('hidden')" class="tap num" style="padding: 6px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; background: ${m.state === 'warn' ? 'var(--warn-bg)' : m.state === 'high' ? 'var(--high-bg)' : 'var(--surface-2)'}; color: ${m.state === 'warn' ? 'var(--warn)' : m.state === 'high' ? 'var(--high)' : 'var(--ink)'};">${m.value}${m.arrow}</button>`
+            }
+          </div>
+          <div id="mr-${i}" class="hidden" style="margin-top: 8px; padding: 10px; border-radius: 12px; background: var(--surface-2); color: var(--ink-2); font-size: 12px; line-height: 1.6;">${m.causes.replace(/\n/g, '<br/>')}</div>
+        </div>
+      `).join('');
+    }
+
+    function buildAccessOptions(sel) {
+      return vascularAccessGroups.map(g => `<optgroup label="${g.group}">${g.options.map(o => `<option value="${o}" ${o === sel ? 'selected' : ''}>${o}</option>`).join('')}</optgroup>`).join('');
+    }
+    function renderBasicForm() {
+      document.getElementById('basicForm').innerHTML = basicFields.map((f, i) => f.k === '血管通路'
+        ? `<label class="between" style="font-size: 13px;"><span style="width: 92px; color: var(--ink-2); flex-shrink: 0;">${f.k}</span><select onchange="basicFields[${i}].v=this.value" class="inp" style="flex: 1;">${buildAccessOptions(f.v)}</select></label>`
+        : `<label class="between" style="font-size: 13px;"><span style="width: 92px; color: var(--ink-2); flex-shrink: 0;">${f.k}</span><input value="${f.v}" placeholder="请输入${f.k}" oninput="basicFields[${i}].v=this.value" class="inp" style="flex: 1;" /></label>`
+      ).join('');
+    }
+    function openNewPatientModal() {
+      isCreatingPatient = true;
+      document.getElementById('basicModalTitle').textContent = '新建档案';
+      basicFields[0].v = ''; basicFields[1].v = '男'; basicFields[2].v = ''; basicFields[5].v = '左前臂自体动静脉内瘘（AVF）'; basicFields[10].v = '';
+      renderBasicForm(); document.getElementById('basicModal').classList.remove('hidden');
+    }
+    function openBasicModal() {
+      isCreatingPatient = false;
+      document.getElementById('basicModalTitle').textContent = '编辑基本信息';
+      renderBasicForm(); document.getElementById('basicModal').classList.remove('hidden');
+    }
+    function saveBasicModal() {
+      const shortOf = s => s.includes('TCC') ? 'TCC' : s.includes('NCC') ? 'NCC' : s.includes('AVG') ? 'AVG' : 'AVF';
+      if (isCreatingPatient) {
+        const name = (basicFields[0].v || '').trim() || '新患者';
+        const n = String(state.patients.length + 1).padStart(2, '0');
+        const id = 'P0' + n;
+        state.patients.unshift({ id, name, meta: `SYNTH-${n} · ${basicFields[7].v || '每周 3 次'}`, access: basicFields[5].v, accessShort: shortOf(basicFields[5].v), dryWt: basicFields[10].v || '—', dialyzer: basicFields[8].v || 'FX80', status: 'normal', summary: '待录入化验', date: '12-23' });
+        persist(); closeModal('basicModal'); renderPatients(); openPatient(id); showToast('已新建患者档案'); return;
+      }
+      const cur = state.patients.find(x => x.id === activePatientId);
+      if (cur) { cur.name = basicFields[0].v || cur.name; cur.access = basicFields[5].v; cur.accessShort = shortOf(basicFields[5].v); cur.dialyzer = basicFields[8].v; cur.dryWt = basicFields[10].v; persist(); }
+      closeModal('basicModal'); openPatient(activePatientId); showToast('基本信息已保存');
+    }
+
+    function openDrugModal(pickMode) { drugPickMode = pickMode; renderDrugs(); document.getElementById('drugModal').classList.remove('hidden'); }
+    function addMedToPatient(name) { state.patientMeds.unshift({ name, dose: '常规剂量 · 待调整' }); persist(); renderPatientMeds(); closeModal('drugModal'); showToast('已加入用药：' + name); }
+    function renderDrugs() {
+      const q = (document.getElementById('drugSearch').value || '').trim().toLowerCase();
+      document.getElementById('drugList').innerHTML = drugs.filter(d => !q || (d.name + d.cat + d.use).toLowerCase().includes(q)).map(d => `
+        <div class="card pad between" style="padding: 12px; align-items: flex-start;">
+          <div class="min-w-0">
+            <div class="row" style="gap: 6px; flex-wrap: wrap;"><strong style="font-size: 13px;">${d.name}</strong><span style="padding: 2px 8px; border-radius: 99px; font-size: 11px; background: var(--accent-soft); color: var(--accent);">${d.cat}</span></div>
+            <div style="font-size: 12px; color: var(--ink-2); margin-top: 4px;">${d.use}</div>
+          </div>
+          ${drugPickMode ? `<button onclick="addMedToPatient('${d.name}')" class="btn-pill tap" style="background: var(--accent); color: #fff;">加入</button>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function openReminderModal() {
+      document.getElementById('remPatient').innerHTML = state.patients.map(p => `<option value="${p.id}">${p.name}（${p.id}）</option>`).join('');
+      document.getElementById('remText').value = '';
+      document.getElementById('reminderModal').classList.remove('hidden');
+    }
+    function saveReminder() {
+      const pid = document.getElementById('remPatient').value;
+      const p = state.patients.find(x => x.id === pid) || state.patients[0];
+      state.reminders.unshift({ id: Date.now(), pid: p.id, name: p.name, task: (document.getElementById('remText').value || '').trim() || '复查化验单', when: '计划', date: document.getElementById('remDate').value || '2026-12-26', done: false });
+      persist(); renderReminders(); closeModal('reminderModal'); showToast('已添加复查提醒');
+    }
+
+    function openCalcModal() { runCalc(); document.getElementById('calcModal').classList.remove('hidden'); }
+    function runCalc() {
+      const pre = parseFloat(document.getElementById('cBunPre').value) || 0, post = parseFloat(document.getElementById('cBunPost').value) || 0;
+      const uf = parseFloat(document.getElementById('cUf').value) || 0, wt = parseFloat(document.getElementById('cWt').value) || 60;
+      if (pre > 0 && post > 0 && post < pre) {
+        const r = post / pre;
+        document.getElementById('outUrr').textContent = ((1 - r) * 100).toFixed(1) + '%';
+        document.getElementById('outKtv').textContent = (-Math.log(r - 0.032) + (4 - 3.5 * r) * (uf / wt)).toFixed(2);
+      }
+      const ca = parseFloat(document.getElementById('cCa').value) || 0, alb = parseFloat(document.getElementById('cAlb').value) || 40;
+      document.getElementById('outCa').textContent = (ca + 0.02 * (40 - alb)).toFixed(2) + ' mmol/L';
+    }
+
+    setPFilter('all'); renderCoreGrid(); setCmpFilter('all'); selectMetric('Hb', false); renderRecords(); goTab('home');
+  </script>
+</body>
+</html>
